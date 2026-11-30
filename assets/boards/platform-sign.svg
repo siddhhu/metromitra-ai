@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9d3e0"/>
+      <stop offset="1" stop-color="#96a3b7"/>
+    </linearGradient>
+    <linearGradient id="board2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f0509b"/>
+      <stop offset="1" stop-color="#c6277a"/>
+    </linearGradient>
+    <filter id="sh2" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0a1220" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="900" height="620" fill="url(#bg2)"/>
+  <rect y="450" width="900" height="170" fill="#7f8da2"/>
+  <rect y="450" width="900" height="10" fill="#6b7a90"/>
+
+  <g filter="url(#sh2)" transform="translate(60 90) rotate(0.8 390 200)">
+    <rect width="780" height="400" rx="16" fill="url(#board2)"/>
+    <rect width="780" height="400" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4"/>
+
+    <text x="40" y="76" font-family="Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#ffffff" letter-spacing="2">PINK LINE · गुलाबी मार्गिका</text>
+    <rect x="40" y="96" width="700" height="3" fill="#ffffff" opacity="0.5"/>
+
+    <g font-family="Helvetica, Arial, sans-serif" fill="#ffffff">
+      <g transform="translate(40 140)">
+        <rect width="210" height="76" rx="10" fill="#ffffff" opacity="0.16" stroke="#ffffff" stroke-opacity="0.5"/>
+        <text x="24" y="48" font-size="30" font-weight="700">PLATFORM 1</text>
+        <text x="24" y="72" font-size="18" fill="#ffe3f0">फलाट १</text>
+      </g>
+      <text x="278" y="176" font-size="40" font-weight="700">Ramwadi</text>
+      <text x="278" y="206" font-size="24" fill="#ffe3f0">रामवाडी →</text>
+      <path d="M 640 168 h 88 m -26 -20 l 26 20 l -26 20" stroke="#ffffff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <g transform="translate(40 250)">
+        <rect width="210" height="76" rx="10" fill="#ffffff" opacity="0.16" stroke="#ffffff" stroke-opacity="0.5"/>
+        <text x="24" y="48" font-size="30" font-weight="700">PLATFORM 2</text>
+        <text x="24" y="72" font-size="18" fill="#ffe3f0">फलाट २</text>
+      </g>
+      <text x="278" y="286" font-size="40" font-weight="700">Vanaz</text>
+      <text x="278" y="316" font-size="24" fill="#ffe3f0">वनाझ ←</text>
+      <path d="M 728 278 h -88 m 26 -20 l -26 20 l 26 20" stroke="#ffffff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <text x="40" y="376" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#ffd6e9">Next train 2 min · कृपया पिवळी रेषेच्या मागे उभे राहा</text>
+  </g>
+  <rect x="60" y="500" width="780" height="6" rx="3" fill="#ffffff" opacity="0.25"/>
+</svg>
