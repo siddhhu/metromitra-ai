@@ -1,0 +1,10 @@
+.git
+.gitignore
+.DS_Store
+**/.DS_Store
+backend/.venv
+**/__pycache__
+**/*.pyc
+writeup
+*.zip
+.env
