@@ -8,6 +8,9 @@ by **voice or text** in **English / हिंदी / मराठी**, and get
 
 ![MetroMitra AI journey plan](writeup/screenshots/01-journey-plan.png)
 
+**▶ Try it live: [metromitra-ai-xsdn.onrender.com](https://metromitra-ai-xsdn.onrender.com)** — free Render
+instance, so the first load after a quiet spell takes ~50 seconds to wake up.
+
 > ⚠️ Prototype: the transit data is a curated demo snapshot, not a live GTFS feed. Not for real travel.
 
 ---

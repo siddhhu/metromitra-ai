@@ -85,9 +85,9 @@ commuter's language, and voice input so the phone can stay in a pocket.
 
 ## Links
 
-* Source repository: _add your public repo link_
+* Source repository: https://github.com/siddhhu/metromitra-ai
 * Video demo: _add your YouTube / Drive link_
-* Live prototype: _add your Cloud Run URL_
+* Live prototype: https://metromitra-ai-xsdn.onrender.com (free Render instance — first load may take ~50 s after idle)
 * Screenshots: see `writeup/screenshots/` in the submission bundle
 
 ## Honest prototype notes
