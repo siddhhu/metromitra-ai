@@ -1,40 +1,130 @@
-# MetroMitra AI — prototype
+# MetroMitra AI
 
-**One AI companion for every metro journey — from understanding station signs to reaching your final destination.**
+### One AI companion for every metro journey — from reading the station sign to reaching your final destination.
 
-A self-contained hackathon prototype for a multilingual Pune Metro companion. Upload a photo of a
-station sign, ask a question by voice or text in **English / हिंदी / मराठी**, and get an
-interchange-aware journey plan (Purple, Pink, Aqua) with last-mile walking, bus and auto options —
-read aloud.
+A multilingual, multimodal **Pune Metro companion**. Show it a photo of a station sign, ask a question
+by **voice or text** in **English / हिंदी / मराठी**, and get an interchange-aware journey plan across the
+**Purple, Pink and Aqua** lines — with last-mile walking, bus and auto options — **read aloud**.
 
-> All transit data here is **demo data** for a prototype. It is roughly modelled on the real Pune
-> Metro corridors but must not be used for real travel.
+![MetroMitra AI journey plan](writeup/screenshots/01-journey-plan.png)
+
+> ⚠️ Prototype: the transit data is a curated demo snapshot, not a live GTFS feed. Not for real travel.
 
 ---
 
-## What is in this folder
+## The problem
+
+A first-time metro commuter in Pune faces four questions at once, and no single app answers all of them:
+
+1. **Which exit** do I take out of this station?
+2. **Which line** do I board, and **where do I change**?
+3. **How much** will it cost and **how long** will it take?
+4. **How do I get from the metro station to my actual destination?**
+
+Add a language barrier — most signage and apps assume English — and the journey becomes stressful for
+tourists, elderly passengers, and anyone unfamiliar with the network. MetroMitra AI collapses all four
+questions into one spoken answer, in the commuter's own language.
+
+---
+
+## What it does
+
+| # | Feature | What you see in the demo |
+|---|---|---|
+| 1 | **Vision — read a station sign** | Upload or pick a "station photo"; Gemini reads exits, platforms and line colours, with a confidence score |
+| 2 | **Voice or text input** | Tap the mic and speak, or type: *"I'm at Civil Court — how do I reach Hinjawadi Phase 1?"* |
+| 3 | **Multilingual UI** | EN / हिंदी / मराठी switch re-renders the **entire** plan, station names and guidance |
+| 4 | **Interchange-aware routing** | Dijkstra over a `(station, line)` graph — never a guessed station sequence |
+| 5 | **Full journey summary** | Stations, minutes, ₹ fare, number of changes, per-leg breakdown |
+| 6 | **Step-by-step guidance** | Board here → ride N stations → change here → alight there → walk to your destination |
+| 7 | **Last-mile options** | Walking, PMPML bus and auto-rickshaw cards with time and fare |
+| 8 | **Spoken guidance** | Browser TTS reads the whole plan in `en-IN` / `hi-IN` / `mr-IN` |
+| 9 | **Schematic network map** | All three lines drawn with the planned route highlighted |
+| 10 | **Guided demo button** | One click runs the entire story end-to-end for a live presentation |
+
+**The wow moment:** a photograph of an exit board plus one spoken sentence becomes a personalised,
+spoken, turn-by-turn journey plan.
+
+---
+
+## At a glance
+
+| | |
+|---|---|
+| **Metro lines modelled** | 3 — Purple (14 stations), Pink (16), Aqua (11) |
+| **Stations in the network** | 38 |
+| **Interchanges handled** | Shivajinagar, Civil Court |
+| **Languages** | English, हिंदी (Hindi), मराठी (Marathi) |
+| **Fare model** | Pune Metro slabs — ₹10 / ₹15 / ₹20 / ₹25 / ₹30 |
+| **Vision model** | Gemini 2.5 Flash (multimodal) |
+| **Front end** | Vanilla HTML/CSS/JS — zero build step, works offline |
+| **Backend** | Python · FastAPI · Uvicorn |
+| **Deploy** | Docker → Google Cloud Run |
+
+---
+
+## How it works
+
+The important design decision: **separate understanding from routing.**
+
+Gemini is excellent at reading a messy photographed sign and at interpreting a spoken question — but it
+will happily invent a station sequence. So Gemini never decides the route.
 
 ```
-metromitra-ai/
-├── index.html              # the prototype UI (no build step)
-├── assets/
-│   ├── styles.css
-│   ├── app.js              # graph, Dijkstra router, i18n, speech, demo
-│   ├── data.js             # transit data (shared shape with the backend JSON)
-│   └── boards/             # sample "station photos" (SVG exit board + platform sign)
-├── data/pune_metro.json    # same transit data for the Python backend
-├── backend/
-│   ├── app.py              # FastAPI: /api/plan, /api/vision (Gemini), /api/health
-│   ├── requirements.txt
-│   └── Dockerfile          # Cloud Run style container
-└── writeup/
-    ├── kaggle_writeup.md   # ready-to-paste Kaggle project writeup
-    ├── video_script.md     # 2–3 min shot list for the demo video
-    ├── attachments_checklist.md
-    └── screenshots/        # captured UI screenshots for the Kaggle page
+ Photo of sign ──► Gemini vision ──► station + exit + line facts ──┐
+                                                                   ├──► deterministic router ──► plan ──► TTS
+ Voice / text  ──► Gemini intent ──► origin + destination ─────────┘        (Dijkstra)
 ```
 
-## Run the demo (zero install)
+```mermaid
+flowchart LR
+  A[Photo of station sign] --> C[Gemini vision]
+  B[Voice / text question] --> D[Intent parsing]
+  C --> E[Station + exit data]
+  D --> E
+  E --> F[Deterministic route engine<br/>Dijkstra over station-line graph]
+  F --> G[Journey plan + last mile]
+  G --> H[Multilingual TTS + step-by-step UI]
+```
+
+**Routing details**
+
+* Adjacent stations on a line are **2-minute** edges.
+* A station shared by two lines is a **4-minute transfer** edge (Shivajinagar, Civil Court).
+* Dijkstra runs over `(station, line)` states, so the cost of *changing lines* is part of the search.
+* Fare is derived from station count; last-mile options are curated per station.
+
+Because every step is traceable to a station and a line, the plan is **explainable** — and it can never
+hallucinate a route that does not exist.
+
+---
+
+## See it in action
+
+### The 60-second demo path
+
+1. Open the app — the empty state invites a photo or a question.
+2. Click **Exit board** (a sample station photo).
+   → *Gemini vision analysis* appears: exits A/B/C, lines served, confidence 0.96.
+   → Exit C is flagged as nearest the PMPML stop and auto stand.
+3. Type or say: **"I'm at Civil Court — how do I reach Hinjawadi Phase 1?"**
+4. Press **Plan journey**.
+   → Aqua Line · 8 stations · 16 min · ₹20 · 0 interchanges, with step-by-step guidance.
+5. Scroll to **Last mile** — walk / bus / auto cards.
+6. Switch to **मराठी** — the whole plan, stations and guidance change language.
+7. Press **Speak guidance** — the plan is read aloud in Marathi.
+
+### Or just click **▶ Play guided demo** — it performs steps 2–4 for you.
+
+| Marathi plan | Map + last mile |
+|---|---|
+| ![Marathi journey plan](writeup/screenshots/03-marathi-plan.png) | ![Network map and last-mile options](writeup/screenshots/02-map-and-last-mile.png) |
+
+---
+
+## Run it locally
+
+### Front end (zero install, works offline)
 
 ```bash
 cd metromitra-ai
@@ -42,48 +132,37 @@ python3 -m http.server 8000
 # open http://127.0.0.1:8000
 ```
 
-The UI is fully client-side: routing, multilingual copy and speech all work offline.
+Routing, multilingual copy and speech all run client-side. No build step, no dependencies.
 
-**Demo flow for recording**
-
-1. Click **Play guided demo** (top right) — it loads the exit-board photo, asks a question and speaks the plan.
-2. Or manually: click the **Exit board** sample → watch the *Gemini vision analysis* → ask
-   *“I’m at Civil Court — how do I reach Hinjawadi Phase 1?”* → **Plan journey** → **Speak guidance**.
-3. Switch **EN / हिंदी / मराठी** to show the whole experience changing language.
-4. Mic button uses the browser SpeechRecognition API (Chrome/Edge); Devanagari speech output needs a
-   hi-IN / mr-IN voice installed on the machine, otherwise the browser falls back to its default voice.
-
-## Run the backend (optional, matches the writeup)
+### Backend (real Gemini vision + HTTP API)
 
 ```bash
 cd metromitra-ai/backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app:app --reload --port 8000
-# http://127.0.0.1:8000/           -> prototype UI
-# http://127.0.0.1:8000/api/health -> service + data status
+# http://127.0.0.1:8000/           → prototype UI
+# http://127.0.0.1:8000/api/health → service + data status
 ```
 
-`POST /api/plan` with `{"query": "Civil Court to Hinjawadi Phase 1", "language": "en"}` returns legs,
-minutes, fare, interchanges and last-mile options.
-
-`POST /api/vision` (multipart `image`) calls **Gemini 2.5 Flash** when `GEMINI_API_KEY` is set and
-returns a structured reading of the sign; without a key it returns a canned analysis so the demo
-never breaks.
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Service status, data snapshot info |
+| `GET /api/stations` | All stations in the network |
+| `GET /api/lines` | Purple / Pink / Aqua with their station sequences |
+| `POST /api/plan` | `{"query": "...", "language": "en"}` → legs, minutes, fare, interchanges, last mile |
+| `POST /api/vision` | multipart image → structured reading of the sign via Gemini |
 
 ```bash
 export GEMINI_API_KEY="..."   # never commit this
 ```
 
-## How the routing works
+Without a key, `/api/vision` returns canned output for the sample boards so the demo never breaks
+mid-presentation.
 
-* Each metro line is a sequence of stations; adjacent stations are edges of **2 minutes**.
-* A station served by two lines is a transfer edge of **4 minutes** (Shivajinagar, Civil Court).
-* Dijkstra runs over `(station, line)` states, so the cheapest path includes the cost of changing lines.
-* Fare follows the Pune Metro slab: ₹10 (1–2 stations), ₹15, ₹20, ₹25, ₹30 for 14+.
-* Last-mile options are curated per station (walk / PMPML bus / auto) with time and fare.
+---
 
-## Deploy (as described in the writeup)
+## Deploy
 
 ```bash
 gcloud run deploy metromitra-ai \
@@ -93,12 +172,47 @@ gcloud run deploy metromitra-ai \
   --set-env-vars GEMINI_MODEL=gemini-2.5-flash
 ```
 
-Set `GEMINI_API_KEY` as a secret in Cloud Run rather than an env var in source control.
+Set `GEMINI_API_KEY` as a Cloud Run secret, never as a value in source control.
 
-## Prototype limitations (say this honestly in the writeup)
+---
 
-* Transit data is a hand-built demo snapshot, not a live GTFS feed.
-* The vision reading is canned for the two sample boards; only the FastAPI `/api/vision` endpoint
-  calls Gemini for arbitrary uploads.
-* Voice input depends on browser support; speech output depends on installed system voices.
-* Single-city, single-language-per-session (no code-mixing detection yet).
+## Project structure
+
+```
+metromitra-ai/
+├── index.html              # prototype UI (no build step)
+├── assets/
+│   ├── styles.css
+│   ├── app.js              # graph, Dijkstra router, i18n, speech, guided demo
+│   ├── data.js             # transit data (shared shape with the backend JSON)
+│   └── boards/             # sample "station photos" (SVG exit board + platform sign)
+├── data/pune_metro.json    # transit data for the Python backend
+├── backend/
+│   ├── app.py              # FastAPI: /api/plan, /api/vision, /api/health
+│   ├── requirements.txt
+│   └── Dockerfile          # Cloud Run style container
+└── writeup/
+    ├── kaggle_writeup.md
+    ├── video_script.md
+    ├── attachments_checklist.md
+    └── screenshots/
+```
+
+---
+
+## Honest limitations
+
+Saying these out loud is part of the demo — they are design boundaries, not bugs.
+
+* Transit data is a **hand-built demo snapshot**, not a live GTFS/GTFS-RT feed.
+* Vision output on the static page is **canned for the two sample boards**; only `/api/vision` calls
+  Gemini for arbitrary uploads.
+* **Voice input** needs browser SpeechRecognition (Chrome/Edge); **Devanagari speech output** needs a
+  `hi-IN` / `mr-IN` voice installed, otherwise the browser falls back to its default voice.
+* One city, one language per session — **code-mixed speech** (Marathi + English in one sentence) is not
+  handled yet.
+
+## What's next
+
+Live train frequency and disruptions · step-free / wheelchair-accessible route flags · more stations and
+cities · code-mixed speech · screen-reader-first flows.
