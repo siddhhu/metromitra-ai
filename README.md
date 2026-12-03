@@ -11,6 +11,8 @@ by **voice or text** in **English / हिंदी / मराठी**, and get
 **▶ Try it live: [metromitra-ai-xsdn.onrender.com](https://metromitra-ai-xsdn.onrender.com)** — free Render
 instance, so the first load after a quiet spell takes ~50 seconds to wake up.
 
+**▶ Watch the demo (2 min 30 s): [Drive video](https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view)**
+
 > ⚠️ Prototype: the transit data is a curated demo snapshot, not a live GTFS feed. Not for real travel.
 
 ---

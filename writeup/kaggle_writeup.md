@@ -27,7 +27,7 @@ The wow moment: a station photograph plus a simple voice query becomes a persona
 | Routing | Deterministic graph engine over a verified Pune Metro network (not an LLM guess) |
 | Interface | Lightweight single-page web app, three languages, browser speech in/out |
 | Backend | Python / FastAPI with `/api/plan` and `/api/vision` |
-| Deployment | Containerised and deployed on Google Cloud Run |
+| Deployment | Containerised with Docker, deployed on Render (public demo URL) |
 
 **Why a deterministic router?** LLMs are excellent at reading a sign and at conversation, but they
 hallucinate station sequences. We let Gemini interpret the image and the intent, then hand the
@@ -86,7 +86,7 @@ commuter's language, and voice input so the phone can stay in a pocket.
 ## Links
 
 * Source repository: https://github.com/siddhhu/metromitra-ai
-* Video demo: _add your YouTube / Drive link_
+* Video demo (2 min 30 s): https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view
 * Live prototype: https://metromitra-ai-xsdn.onrender.com (free Render instance — first load may take ~50 s after idle)
 * Screenshots: see `writeup/screenshots/` in the submission bundle
 
