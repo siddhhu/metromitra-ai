@@ -6,12 +6,18 @@ A multilingual, multimodal **Pune Metro companion**. Show it a photo of a statio
 by **voice or text** in **English / हिंदी / मराठी**, and get an interchange-aware journey plan across the
 **Purple, Pink and Aqua** lines — with last-mile walking, bus and auto options — **read aloud**.
 
-![MetroMitra AI journey plan](writeup/screenshots/01-journey-plan.png)
+## ▶ Demo video — 2 min 30 s
+
+[![Click to watch the MetroMitra AI demo](writeup/screenshots/01-journey-plan.png)](writeup/demo/metromitra-ai-demo.mp4)
+
+**Click the still above to play the full walkthrough** — an exit board photo, Gemini reading it, the
+spoken route plan, and the same journey in Marathi.
+
+* [**Demo video (MP4, 37 MB, in this repo)**](writeup/demo/metromitra-ai-demo.mp4)
+* [Google Drive copy](https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view)
 
 **▶ Try it live: [metromitra-ai-xsdn.onrender.com](https://metromitra-ai-xsdn.onrender.com)** — free Render
 instance, so the first load after a quiet spell takes ~50 seconds to wake up.
-
-**▶ Watch the demo (2 min 30 s): [Drive video](https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view)**
 
 > ⚠️ Prototype: the transit data is a curated demo snapshot, not a live GTFS feed. Not for real travel.
 
@@ -64,7 +70,7 @@ spoken, turn-by-turn journey plan.
 | **Vision model** | Gemini 2.5 Flash (multimodal) |
 | **Front end** | Vanilla HTML/CSS/JS — zero build step, works offline |
 | **Backend** | Python · FastAPI · Uvicorn |
-| **Deploy** | Docker → Google Cloud Run |
+| **Deploy** | Docker → Render (free web service, live demo above) |
 
 ---
 
@@ -169,15 +175,17 @@ mid-presentation.
 
 ## Deploy
 
+The live demo runs on **Render** as a single Docker web service — `render.yaml` in this repo is the
+blueprint, and `backend/Dockerfile` builds the API and the static UI into one container.
+
 ```bash
-gcloud run deploy metromitra-ai \
-  --source metromitra-ai \
-  --region asia-south1 \
-  --allow-unauthenticated \
-  --set-env-vars GEMINI_MODEL=gemini-2.5-flash
+docker build -f backend/Dockerfile -t metromitra-ai .
+docker run -p 10000:10000 -e PORT=10000 metromitra-ai
+# http://127.0.0.1:10000
 ```
 
-Set `GEMINI_API_KEY` as a Cloud Run secret, never as a value in source control.
+On Render: **New → Blueprint**, pick this repo, set `GEMINI_API_KEY` as an environment variable (never
+in source control). Without a key the app still runs; `/api/vision` returns canned readings.
 
 ---
 
@@ -195,11 +203,13 @@ metromitra-ai/
 ├── backend/
 │   ├── app.py              # FastAPI: /api/plan, /api/vision, /api/health
 │   ├── requirements.txt
-│   └── Dockerfile          # Cloud Run style container
+│   └── Dockerfile          # single-container build (API + static UI)
 └── writeup/
-    ├── kaggle_writeup.md
+    ├── kaggle_submission.md  # full Kaggle writeup
+    ├── kaggle_writeup.md     # short writeup
     ├── video_script.md
     ├── attachments_checklist.md
+    ├── demo/                 # demo video (MP4)
     └── screenshots/
 ```
 

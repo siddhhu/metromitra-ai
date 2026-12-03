@@ -9,6 +9,8 @@
 **Code:** https://github.com/siddhhu/metromitra-ai
 **Demo video (2 min 30 s):** https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view
 
+**Demo video in the repo (MP4):** https://github.com/siddhhu/metromitra-ai/blob/main/writeup/demo/metromitra-ai-demo.mp4
+
 ---
 
 ## What I built

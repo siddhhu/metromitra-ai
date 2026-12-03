@@ -81,12 +81,13 @@ commuter's language, and voice input so the phone can stay in a pocket.
 
 ## Built with
 
-`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `google-cloud-run`
+`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `render`
 
 ## Links
 
 * Source repository: https://github.com/siddhhu/metromitra-ai
 * Video demo (2 min 30 s): https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view
+* Video (MP4 in repo): https://github.com/siddhhu/metromitra-ai/blob/main/writeup/demo/metromitra-ai-demo.mp4
 * Live prototype: https://metromitra-ai-xsdn.onrender.com (free Render instance — first load may take ~50 s after idle)
 * Screenshots: see `writeup/screenshots/` in the submission bundle
 
