@@ -37,36 +37,143 @@
   </div>
 </header>
 
-<section class="hero">
-  <div class="hero-left">
-    <p class="kicker"><span class="dot"></span> <span data-i18n="kicker">Pune Metro · prototype demo</span></p>
-    <h2 class="hero-title">Namaskar! Where are we going today?</h2>
-    <p class="hero-sub">A Gemini agent that sees signs, speaks your language, plans, thinks, searches live and books &mdash; for every commuter.</p>
-    <div class="hero-actions">
-      <button type="button" class="qa" data-go="ask"><span>🤖</span><b>Ask the agent</b><small>Any question, any language</small></button>
-      <button type="button" class="qa" data-go="journey"><span>🧭</span><b>Plan a trip</b><small>Route, fare, last mile</small></button>
-      <button type="button" class="qa" data-go="scan"><span>📷</span><b>Scan a sign</b><small>Gemini vision</small></button>
-      <button type="button" class="qa" data-go="map"><span>🚇</span><b>Live map</b><small>Next trains, facilities</small></button>
-    </div>
-  </div>
-  <div class="hero-right">
-    <div class="clock-card">
-      <div class="clock" id="liveClock">--:--</div>
-      <div class="clock-sub">Pune · IST · <span id="serviceState">checking service…</span></div>
-      <div class="ticker" id="ticker" aria-live="polite">Loading live board…</div>
-    </div>
-    <button type="button" id="demoBtn" class="ghost-btn demo-btn"><span class="play">▶</span> <span data-i18n="demo">Play guided demo</span></button>
-  </div>
-</section>
-
 <nav class="tabs" role="tablist" aria-label="MetroMitra sections">
-  <button role="tab" data-tab="ask" aria-selected="true">🤖 <span>Ask AI</span></button>
+  <button role="tab" data-tab="home" aria-selected="true">🏠 <span>Home</span></button>
+  <button role="tab" data-tab="ask" aria-selected="false">🤖 <span>Ask AI</span></button>
   <button role="tab" data-tab="journey" aria-selected="false">🧭 <span>Journey</span></button>
-  <button role="tab" data-tab="scan" aria-selected="false">📷 <span>Scan sign</span></button>
-  <button role="tab" data-tab="map" aria-selected="false">🗺️ <span>Live map</span></button>
+  <button role="tab" data-tab="scan" aria-selected="false">📷 <span>Scan</span></button>
+  <button role="tab" data-tab="map" aria-selected="false">🗺️ <span>Map</span></button>
 </nav>
 
 <main class="panes">
+<div class="pane home" data-pane="home">
+  <div class="bento">
+
+    <article class="card c-hero tilt">
+      <p class="kicker"><span class="dot"></span> Pune · metro · bus · auto · safety</p>
+      <h2 class="hero-title">Namaskar! Where are we going today?</h2>
+      <p class="hero-sub">Ask anything in any language — MetroMitra's Gemini agent plans door-to-door, thinks, searches live and books.</p>
+      <form class="hero-ask" id="heroAsk" autocomplete="off">
+        <input id="heroQ" type="text" placeholder="e.g. Fastest way from Kothrud to the airport with luggage?" aria-label="Ask MetroMitra" />
+        <button type="submit" class="send-btn">Ask ✦</button>
+      </form>
+      <div class="metro-scene" aria-hidden="true">
+        <div class="ms-track"></div>
+        <span class="ms-stop" style="left:6%"><i></i>PCMC</span>
+        <span class="ms-stop" style="left:34%"><i></i>Shivajinagar</span>
+        <span class="ms-stop big" style="left:52%"><i></i>Civil Court</span>
+        <span class="ms-stop" style="left:76%"><i></i>Ramwadi</span>
+        <span class="ms-stop" style="left:94%"><i></i>Hinjawadi</span>
+        <div class="ms-train">
+          <svg viewBox="0 0 230 44" width="230" height="44">
+            <defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f4f1ff"/><stop offset="1" stop-color="#c9c1ff"/></linearGradient></defs>
+            <g>
+              <rect x="2" y="6" width="70" height="28" rx="6" fill="url(#tg)"/>
+              <rect x="76" y="6" width="70" height="28" rx="4" fill="url(#tg)"/>
+              <path d="M150 6h52c14 0 24 10 26 28H150z" fill="url(#tg)"/>
+              <rect x="2" y="24" width="226" height="4" fill="#7c4dff"/>
+              <rect x="2" y="28" width="226" height="2" fill="#f0509b"/>
+              <g fill="#1a2140">
+                <rect x="8" y="11" width="14" height="9" rx="2"/><rect x="27" y="11" width="14" height="9" rx="2"/><rect x="46" y="11" width="14" height="9" rx="2"/>
+                <rect x="82" y="11" width="14" height="9" rx="2"/><rect x="101" y="11" width="14" height="9" rx="2"/><rect x="120" y="11" width="14" height="9" rx="2"/>
+                <rect x="156" y="11" width="14" height="9" rx="2"/><rect x="175" y="11" width="14" height="9" rx="2"/><path d="M200 11h10c6 1 10 5 12 9h-22z"/>
+              </g>
+              <circle cx="226" cy="30" r="2.5" fill="#ffd54a" class="ms-light"/>
+              <g fill="#0b1020"><circle cx="18" cy="36" r="4"/><circle cx="56" cy="36" r="4"/><circle cx="92" cy="36" r="4"/><circle cx="130" cy="36" r="4"/><circle cx="166" cy="36" r="4"/><circle cx="204" cy="36" r="4"/></g>
+            </g>
+          </svg>
+          <span class="ms-beam"></span>
+        </div>
+      </div>
+      <div class="hero-chips">
+        <button type="button" class="chip" data-ask="I'm at Swargate, how do I reach Hinjawadi Phase 1 by 9:30 and what will it cost?">⏰ Reach Hinjawadi by 9:30</button>
+        <button type="button" class="chip" data-ask="Which PMPML bus goes from Pune Station to the airport, and should I take metro + bus or an auto?">🚌 Bus to airport</button>
+        <button type="button" class="chip" data-ask="Will it rain in Pune in the next few hours? Should I take metro or my two-wheeler?">🌧️ Rain check</button>
+        <button type="button" class="chip" data-ask="मला शनिवारवाड्याला जायचं आहे, कोणतं मेट्रो स्टेशन जवळ आहे?">🏯 शनिवारवाडा कसे जायचे?</button>
+      </div>
+    </article>
+
+    <article class="card c-clock tilt">
+      <div class="card-top"><span class="tag">Live</span><span id="serviceState">checking…</span></div>
+      <div class="clock" id="liveClock">--:--</div>
+      <div class="clock-sub">Pune · IST</div>
+      <div class="ticker" id="ticker" aria-live="polite">Loading live board…</div>
+      <button type="button" id="demoBtn" class="ghost-btn demo-btn"><span class="play">▶</span> <span data-i18n="demo">Play guided demo</span></button>
+    </article>
+
+    <article class="card c-weather tilt" id="weatherCard">
+      <div class="card-top"><span class="tag">Weather now</span><span class="muted">Open-Meteo live</span></div>
+      <div class="wx"><span class="wx-icon" id="wxIcon">⛅</span><span class="wx-temp" id="wxTemp">--°</span></div>
+      <div class="wx-line" id="wxLine">Loading Pune weather…</div>
+      <div class="wx-advice" id="wxAdvice"></div>
+    </article>
+
+    <article class="card c-trip tilt">
+      <div class="card-top"><span class="tag">🧭 Trip planner</span></div>
+      <div class="field-row">
+        <select id="tripFrom" aria-label="From station"></select>
+        <button type="button" class="swap" id="tripSwap" aria-label="Swap stations">⇅</button>
+        <select id="tripTo" aria-label="To station"></select>
+      </div>
+      <div class="trip-preview" id="tripPreview">Pick two stations</div>
+      <button type="button" class="send-btn full" id="tripGo">Show route →</button>
+    </article>
+
+    <article class="card c-bus tilt">
+      <div class="card-top"><span class="tag">🚌 PMPML bus finder</span><a class="muted" href="https://www.pmpml.org/" target="_blank" rel="noopener noreferrer">Live tracking ↗</a></div>
+      <form class="field-row" id="busForm" autocomplete="off">
+        <input id="busFrom" placeholder="From (e.g. Pune Station)" aria-label="Bus from" />
+        <input id="busTo" placeholder="To (e.g. Airport)" aria-label="Bus to" />
+        <button type="submit" class="mini-btn" aria-label="Find buses">Go</button>
+      </form>
+      <div class="bus-results" id="busResults"><span class="muted">Try “Swargate” → “Katraj”.</span></div>
+    </article>
+
+    <article class="card c-fare tilt">
+      <div class="card-top"><span class="tag">🛺 Auto vs cab vs metro</span></div>
+      <label class="range-label" for="fareKm">Distance <b id="fareKmVal">6 km</b></label>
+      <input type="range" id="fareKm" min="1" max="30" value="6" />
+      <label class="toggle"><input type="checkbox" id="fareNight" /> Night (12–5 am)</label>
+      <div class="fare-bars" id="fareBars"></div>
+    </article>
+
+    <article class="card c-sos tilt">
+      <div class="card-top"><span class="tag danger">🆘 Safety</span></div>
+      <div class="sos-grid">
+        <a class="sos" href="tel:112"><b>112</b><small>Emergency</small></a>
+        <a class="sos" href="tel:108"><b>108</b><small>Ambulance</small></a>
+        <a class="sos" href="tel:1091"><b>1091</b><small>Women</small></a>
+        <a class="sos" href="tel:100"><b>100</b><small>Police</small></a>
+      </div>
+      <button type="button" class="ghost-btn full" id="shareLoc">📍 Share my location</button>
+    </article>
+
+    <article class="card c-near tilt">
+      <div class="card-top"><span class="tag">📍 Find nearby</span></div>
+      <div class="near-grid">
+        <button type="button" data-ask="Nearest clean public toilet near Shivajinagar metro?">🚻<small>Toilet</small></button>
+        <button type="button" data-ask="Nearest ATM near Pune Railway Station metro?">🏧<small>ATM</small></button>
+        <button type="button" data-ask="Nearest hospital to Civil Court metro and how to get there fast?">🏥<small>Hospital</small></button>
+        <button type="button" data-ask="Good budget food near Deccan metro station?">🍛<small>Food</small></button>
+        <button type="button" data-ask="Top 3 sights I can reach by metro in Pune today and how?">🏯<small>Sights</small></button>
+        <button type="button" data-ask="Where can I charge my phone or get Wi-Fi near a metro station?">🔌<small>Charge</small></button>
+      </div>
+    </article>
+
+    <article class="card c-tools tilt">
+      <div class="card-top"><span class="tag">More</span></div>
+      <button type="button" class="tool" data-go="scan"><span>📷</span><b>Scan a sign</b><small>Gemini reads & translates it</small></button>
+      <button type="button" class="tool" data-go="map"><span>🚇</span><b>Live map</b><small>Next trains, lifts, exits</small></button>
+      <button type="button" class="tool" id="a11yCard"><span>♿</span><b>Easy mode</b><small>Big text, spoken steps</small></button>
+    </article>
+
+    <article class="card c-recent tilt">
+      <div class="card-top"><span class="tag">🕘 Recent trips</span></div>
+      <div id="recentTrips" class="recent"><span class="muted">Your planned trips appear here.</span></div>
+    </article>
+
+  </div>
+</div>
 <div class="pane" data-pane="ask">
 <section class="panel chat-panel" id="chatPanel" aria-labelledby="chatTitle">
   <div class="chat-head">

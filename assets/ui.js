@@ -27,7 +27,7 @@
   $$(".sample").forEach((b) => b.addEventListener("click", () => go("scan", { noFocus: true })));
   const fileInput = $("#fileInput");
   if (fileInput) fileInput.addEventListener("change", () => go("scan", { noFocus: true }));
-  go("ask", { noScroll: true, noFocus: true });
+  go("home", { noScroll: true, noFocus: true });
 
   /* ---------------- live clock + ticker ---------------- */
   function istNow() {
@@ -156,6 +156,179 @@
   if (map) {
     new MutationObserver(() => addTrains()).observe(map, { childList: true });
     addTrains();
+  }
+
+  /* ---------------- home cards ---------------- */
+  const MM = () => window.MetroMitra || {};
+  function askAgent(q) {
+    const ta = $("#askQuestion"), form = $("#chatForm");
+    if (!ta || !form || !q) return;
+    go("ask", { noFocus: true });
+    $(".tabs").scrollIntoView({ behavior: "smooth" });
+    ta.value = q;
+    form.requestSubmit();
+  }
+  window.MMUI.ask = askAgent;
+  $$("[data-ask]").forEach((b) => b.addEventListener("click", () => askAgent(b.dataset.ask)));
+  const heroAsk = $("#heroAsk");
+  if (heroAsk) heroAsk.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("#heroQ").value.trim();
+    $("#heroQ").value = "";
+    askAgent(q);
+  });
+
+  // weather (live)
+  const WX = { Clear: "☀️", "Partly cloudy": "⛅", Fog: "🌫️", Drizzle: "🌦️", Rain: "🌧️", Showers: "🌧️", Thunderstorm: "⛈️", Snow: "❄️" };
+  async function loadWeather() {
+    try {
+      const w = await fetch("/api/weather").then((r) => { if (!r.ok) throw 0; return r.json(); });
+      $("#wxIcon").textContent = WX[w.condition] || "🌤️";
+      $("#wxTemp").textContent = Math.round(w.temp_c) + "°";
+      $("#wxLine").textContent = w.condition + " · feels " + Math.round(w.feels_c) + "° · wind " + Math.round(w.wind_kmh) + " km/h";
+      $("#wxAdvice").textContent = w.rain_chance_next_6h >= 50
+        ? "☔ " + w.rain_chance_next_6h + "% rain chance soon — metro beats the two-wheeler today."
+        : w.temp_c >= 33 ? "🥵 Hot out — AC metro + short walks are your friend."
+        : "✅ " + w.rain_chance_next_6h + "% rain chance in the next 6 h — good to go.";
+    } catch (e) { $("#wxLine").textContent = "Weather unavailable right now."; }
+  }
+  loadWeather();
+  setInterval(loadWeather, 10 * 60000);
+
+  // trip planner
+  const fromSel = $("#tripFrom"), toSel = $("#tripTo");
+  if (fromSel && toSel && D.lines) {
+    const seen = {};
+    D.lines.forEach((l) => l.stations.forEach((s) => {
+      if (seen[s.id]) return; seen[s.id] = 1;
+      [fromSel, toSel].forEach((sel) => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.en + " · " + s.dev; sel.appendChild(o); });
+    }));
+    fromSel.value = "swargate"; toSel.value = "hinjawadi-ph1";
+    const preview = () => {
+      const p = MM().plan && fromSel.value !== toSel.value ? MM().plan(fromSel.value, toSel.value) : null;
+      $("#tripPreview").replaceChildren();
+      if (!p) { $("#tripPreview").textContent = "Pick two different stations"; return; }
+      [["⏱", p.totalMins + " min"], ["₹", p.fare], ["🚉", p.stationCount + " stops"], ["🔁", p.interchanges.length + " change"]].forEach(([k, v]) => {
+        const b = document.createElement("span"); b.className = "pv"; b.textContent = k + " " + v; $("#tripPreview").appendChild(b);
+      });
+    };
+    fromSel.addEventListener("change", preview); toSel.addEventListener("change", preview);
+    $("#tripSwap").addEventListener("click", () => { const t = fromSel.value; fromSel.value = toSel.value; toSel.value = t; preview(); });
+    $("#tripGo").addEventListener("click", () => { if (MM().showRoute) MM().showRoute(fromSel.value, toSel.value); });
+    preview();
+  }
+
+  // bus finder
+  const busForm = $("#busForm");
+  if (busForm) busForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const box = $("#busResults");
+    const o = $("#busFrom").value.trim(), t = $("#busTo").value.trim();
+    box.textContent = "Searching…";
+    let r;
+    try { r = await fetch("/api/bus?origin=" + encodeURIComponent(o) + "&destination=" + encodeURIComponent(t)).then((x) => x.json()); }
+    catch (err) { box.textContent = "Bus search unavailable."; return; }
+    box.replaceChildren();
+    (r.routes || []).slice(0, 3).forEach((rt) => {
+      const row = document.createElement("div"); row.className = "bus-row";
+      const no = document.createElement("b"); no.textContent = rt.no;
+      const txt = document.createElement("span"); txt.textContent = rt.from + " → " + rt.to + " · every " + rt.everyMin + " min · " + rt.fare;
+      row.append(no, txt); box.appendChild(row);
+    });
+    (r.hubs_with_metro_link || []).slice(0, 2).forEach((h) => {
+      const row = document.createElement("div"); row.className = "bus-hub";
+      row.textContent = "🚇 " + h.name + " ↔ " + h.metro_station + " metro" + (h.walkMin ? " (" + h.walkMin + " min walk)" : "");
+      box.appendChild(row);
+    });
+    if (!box.childNodes.length) box.textContent = "No match in the demo list.";
+    const more = document.createElement("button"); more.type = "button"; more.className = "chip";
+    more.textContent = "✦ Ask the agent for live PMPML options";
+    more.addEventListener("click", () => askAgent("Which PMPML bus goes from " + (o || "here") + " to " + (t || "my destination") + "? Search live and tell me if metro + bus is better."));
+    box.appendChild(more);
+    const note = document.createElement("div"); note.className = "muted small"; note.textContent = "Demo routes — confirm on PMPML's official app.";
+    box.appendChild(note);
+  });
+
+  // fare calculator
+  const km = $("#fareKm"), night = $("#fareNight");
+  function renderFare() {
+    if (!km) return;
+    const d = Number(km.value);
+    $("#fareKmVal").textContent = d + " km";
+    let auto = 26 + Math.max(0, d - 1.5) * 17;
+    if (night.checked) auto *= 1.25;
+    const cab = d * 18.5 * (night.checked ? 1.2 : 1);
+    const metro = d <= 2 ? 10 : d <= 5 ? 15 : d <= 9 ? 20 : d <= 13 ? 25 : 30;
+    const max = Math.max(auto, cab, metro);
+    const bars = $("#fareBars"); bars.replaceChildren();
+    [["🚇 Metro", metro, "#31d0a0"], ["🛺 Auto", auto, "#ffcf5c"], ["🚕 Cab", cab, "#f0509b"]].forEach(([n, v, c]) => {
+      const row = document.createElement("div"); row.className = "fb";
+      const l = document.createElement("span"); l.textContent = n;
+      const track = document.createElement("i"); const fill = document.createElement("u");
+      fill.style.width = Math.max(6, (v / max) * 100) + "%"; fill.style.background = c; track.appendChild(fill);
+      const val = document.createElement("b"); val.textContent = "₹" + Math.round(v);
+      row.append(l, track, val); bars.appendChild(row);
+    });
+  }
+  if (km) { km.addEventListener("input", renderFare); night.addEventListener("change", renderFare); renderFare(); }
+
+  // share location (user-initiated)
+  const shareBtn = $("#shareLoc");
+  if (shareBtn) shareBtn.addEventListener("click", () => {
+    if (!navigator.geolocation) { shareBtn.textContent = "Location not supported"; return; }
+    shareBtn.textContent = "Getting location…";
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const url = "https://maps.google.com/?q=" + pos.coords.latitude.toFixed(5) + "," + pos.coords.longitude.toFixed(5);
+      const text = "I'm here (shared from MetroMitra): " + url;
+      try {
+        if (navigator.share) await navigator.share({ title: "My location", text: text });
+        else { await navigator.clipboard.writeText(text); }
+        shareBtn.textContent = navigator.share ? "📍 Shared" : "📍 Link copied";
+      } catch (e) { shareBtn.textContent = "📍 Share my location"; }
+    }, () => { shareBtn.textContent = "Location permission denied"; }, { timeout: 10000 });
+  });
+
+  // easy mode shortcut
+  const a11yCard = $("#a11yCard");
+  if (a11yCard) a11yCard.addEventListener("click", () => { const b = $("#a11yBtn"); if (b) b.click(); });
+
+  // recent trips (this device only)
+  function renderRecent() {
+    const box = $("#recentTrips"); if (!box) return;
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("mm-recent") || "[]"); } catch (e) {}
+    if (!list.length) return;
+    box.replaceChildren();
+    list.slice(0, 4).forEach((t) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "recent-row";
+      b.textContent = t.label;
+      b.addEventListener("click", () => MM().showRoute && MM().showRoute(t.from, t.to));
+      box.appendChild(b);
+    });
+  }
+  document.addEventListener("metromitra:plan", (ev) => {
+    const p = ev.detail; if (!p || !p.fromId) return;
+    const name = (id) => { for (const l of D.lines || []) { const s = l.stations.find((x) => x.id === id); if (s) return s.en; } return id; };
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("mm-recent") || "[]"); } catch (e) {}
+    list = [{ from: p.fromId, to: p.toId, label: name(p.fromId) + " → " + name(p.toId) + " · ₹" + p.fare }]
+      .concat(list.filter((t) => !(t.from === p.fromId && t.to === p.toId))).slice(0, 6);
+    try { localStorage.setItem("mm-recent", JSON.stringify(list)); } catch (e) {}
+    renderRecent();
+  });
+  renderRecent();
+
+  // interactive tilt + cursor glow
+  if (!reduceMotion && window.matchMedia("(hover: hover)").matches) {
+    $$(".tilt").forEach((c) => {
+      c.addEventListener("pointermove", (e) => {
+        const r = c.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        c.style.setProperty("--mx", x * 100 + "%"); c.style.setProperty("--my", y * 100 + "%");
+        c.style.transform = "perspective(900px) rotateX(" + ((0.5 - y) * 4) + "deg) rotateY(" + ((x - 0.5) * 5) + "deg) translateY(-2px)";
+      });
+      c.addEventListener("pointerleave", () => { c.style.transform = ""; });
+    });
   }
 
   /* ---------------- station card as bottom sheet ---------------- */
