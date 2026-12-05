@@ -473,8 +473,9 @@ def _fallback_answer(question: str, found: List[str]) -> str:
         if near:
             n = near[0]
             exits = "; ".join(f"Exit {e['code']}: {e.get('en', '')}" for e in n["exits"]) or "follow the station signs"
+            walk = f"roughly {n['walk_min']} min on foot" if n.get("walk_min") else "too far to walk — take an auto or bus"
             return (f"Your nearest station is {n['en']} ({', '.join(n['lines'])}), about {n['distance_m']} m {n['direction']} - "
-                    f"roughly {n['walk_min']} min on foot. Exits there: {exits}. Next closest: {near[1]['en']} ({near[1]['distance_m']} m)."
+                    f"{walk}. Exits there: {exits}. Next closest: {near[1]['en']} ({near[1]['distance_m']} m)."
                     if len(near) > 1 else f"Your nearest station is {n['en']}, about {n['distance_m']} m {n['direction']}.")
     topics = topics_for(question)
     tm = DATA.get("timings", {})
@@ -592,8 +593,10 @@ def nearest_stations(lat: float, lng: float, n: int = 3) -> List[Dict[str, Any]]
             "id": sid, "en": STATION[sid]["en"], "dev": STATION[sid]["dev"],
             "lines": [LINES[l]["names"]["en"] for l in STATION[sid]["lines"]],
             "distance_m": int(round(dist, -1)),
-            "walk_min": max(1, round(dist / 75)),
-            "auto_rs": round(26 + max(0.0, dist / 1000 * 1.3 - 1.5) * 17),
+            # Walk minutes / auto fares only make sense inside the metro's catchment;
+            # further away the "nearest" station is a reference point, not a real walk.
+            "walk_min": max(1, round(dist / 75)) if dist <= 2500 else None,
+            "auto_rs": round(26 + max(0.0, dist / 1000 * 1.3 - 1.5) * 17) if dist <= 8000 else None,
             "direction": _compass(lat, lng, slat, slng),
             "exits": DATA.get("exits", {}).get(sid, []),
         })
@@ -1132,8 +1135,9 @@ def ask(req: AskRequest) -> Dict[str, Any]:
     if loc:
         near = nearest_stations(loc["lat"], loc["lng"], 1)
         if near:
+            walk = f"~{near[0]['walk_min']} min walk" if near[0].get("walk_min") else "beyond walking distance"
             extra = (f"Commuter shared GPS location: about {near[0]['distance_m']} m {near[0]['direction']} to {near[0]['en']} "
-                     f"(~{near[0]['walk_min']} min walk). Use where_am_i for details; 'here' means this location.")
+                     f"({walk}). Use where_am_i for details; 'here' means this location.")
             req.context = ((req.context or "") + " " + extra).strip()
     trace: List[Dict[str, Any]] = []
     agent_actions: Optional[List[Dict[str, Any]]] = None

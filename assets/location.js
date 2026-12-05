@@ -11,6 +11,7 @@
 
   let loc = null;      // { lat, lng, accuracy }
   let near = null;     // nearest-station list from the API
+  let inPune = true;   // is the fix inside the metro's city bounds?
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -37,19 +38,22 @@
   function apply(data) {
     const n = near[0];
     if (!n) return;
-    const outside = !data.in_pune;
-    setStatus((outside ? "Outside Pune · nearest " : "📍 Near ") + n.en + " · " + fmtDist(n.distance_m) + " · " + n.walk_min + " min walk", "on");
+    inPune = !!data.in_pune;
+    const close = n.distance_m <= 2500 && n.walk_min != null;
+    setStatus((inPune ? "📍 Near " : "Outside Pune · nearest ") + n.en + " · " + fmtDist(n.distance_m) +
+      (close ? " · " + n.walk_min + " min walk" : ""), "on");
 
-    // Journey + chat: start from here
-    if (MM().setOrigin) MM().setOrigin(n.id);
+    // Journey + chat: start from here — but only when the station is actually reachable on foot.
+    // 100 km away it is still the nearest station, just not where the commuter is standing.
+    if (close && MM().setOrigin) MM().setOrigin(n.id);
 
     // Trip planner: From = nearest station
     const from = $("#tripFrom");
-    if (from) { from.value = n.id; from.dispatchEvent(new Event("change")); }
+    if (from && close) { from.value = n.id; from.dispatchEvent(new Event("change")); }
 
     // Bus finder: From = here
     const busFrom = $("#busFrom");
-    if (busFrom && !busFrom.value) busFrom.value = n.en;
+    if (busFrom && close && !busFrom.value) busFrom.value = n.en;
 
     // Weather at the commuter's spot
     document.dispatchEvent(new CustomEvent("metromitra:location", { detail: { loc: loc, near: near } }));
@@ -97,7 +101,11 @@
       const row = el("button", "near-st" + (i === 0 ? " first" : ""));
       row.type = "button";
       row.appendChild(el("b", null, s.en));
-      row.appendChild(el("span", null, fmtDist(s.distance_m) + " " + s.direction + " · " + s.walk_min + " min walk" + (s.distance_m > 1200 ? " · auto ~₹" + s.auto_rs : "")));
+      const bits = [fmtDist(s.distance_m) + (s.direction ? " " + s.direction : "")];
+      if (s.walk_min != null) bits.push(s.walk_min + " min walk");
+      else bits.push("beyond walking distance");
+      if (s.auto_rs != null && s.distance_m > 1200) bits.push("auto ~₹" + s.auto_rs);
+      row.appendChild(el("span", null, bits.join(" · ")));
       row.appendChild(el("small", null, s.lines.join(" · ")));
       row.addEventListener("click", () => openStation(s.id));
       box.appendChild(row);
