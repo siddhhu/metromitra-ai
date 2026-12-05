@@ -347,6 +347,14 @@ ASK_PROMPT = (
 )
 
 
+def _language_label(language: str) -> str:
+    """Human-readable label for the UI badge."""
+    key = (language or "auto").strip().lower()
+    if key in ("", "auto"):
+        return "Auto-detected"
+    return LANG_NAMES.get(key, key.title())
+
+
 def _language_name(language: str) -> str:
     key = (language or "auto").strip().lower()
     if key in LANG_NAMES:
@@ -530,6 +538,8 @@ AGENT_PROMPT = (
     "Use the conversation so far to resolve words like 'there', 'back', 'same station'. "
     "If the commuter's current station is known from a sign photo, it is given as CONTEXT.\n"
     "Timings, facilities and rules are an indicative snapshot - add a short 'confirm with staff/official app' note when you use them.\n"
+    "You are a complete Pune travel companion, not only metro: buses (PMPML), autos, cabs, walking, weather, safety, food, "
+    "toilets, ATMs, hospitals and sights. Plan door-to-door trips combining metro + bus + auto.\n"
     "You are not limited to stored data: THINK step by step about what the commuter really needs (time, cost, comfort, "
     "safety, weather, crowding) and combine tools with reasoning. Compare options (metro vs auto vs bus), suggest the "
     "best choice and say why. For live or outside-the-dataset facts call web_search; label general knowledge as such.\n"
@@ -678,9 +688,13 @@ def _tool_web_search(query: str) -> Dict[str, Any]:
         "tools": [{"google_search": {}}],
         "generationConfig": {"temperature": 0.2},
     }
-    resp = requests.post(GEMINI_URL.format(model=GEMINI_MODEL),
-                         headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
-                         json=payload, timeout=30)
+    resp = None
+    for model in (GEMINI_MODELS or [GEMINI_MODEL]):
+        resp = requests.post(GEMINI_URL.format(model=model),
+                             headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                             json=payload, timeout=30)
+        if resp.status_code not in (404, 429):
+            break
     resp.raise_for_status()
     cand = (resp.json().get("candidates") or [{}])[0]
     text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
@@ -692,7 +706,65 @@ def _tool_web_search(query: str) -> Dict[str, Any]:
     return {"findings": text[:1500], "sources": sources}
 
 
+def _tool_bus_routes(origin: str = "", destination: str = "") -> Dict[str, Any]:
+    b = DATA.get("buses", {})
+    o, t = (origin or "").lower(), (destination or "").lower()
+    def hit(r: Dict[str, Any], q: str) -> bool:
+        if not q:
+            return True
+        names = [r["from"], r["to"], *r.get("via", [])]
+        return any(q in n.lower() or n.lower() in q for n in names)
+    routes = [r for r in b.get("routes", []) if hit(r, o) and hit(r, t)] or [r for r in b.get("routes", []) if hit(r, o) or hit(r, t)]
+    hubs = [h for h in b.get("hubs", []) if (o and o in h["name"].lower()) or (t and t in h["name"].lower())]
+    return {"routes": routes[:5], "hubs_with_metro_link": [{**h, "metro_station": STATION.get(h["nearMetro"], {}).get("en")} for h in hubs],
+            "note": b.get("note"), "official": b.get("official"),
+            "tip": "Combine metro + bus: ride the metro to the hub's station, then the bus. Use web_search for current PMPML route numbers."}
+
+
+def _tool_auto_fare(distance_km: float, night: bool = False) -> Dict[str, Any]:
+    a = DATA.get("travelEssentials", {}).get("autoFare", {})
+    km = max(0.0, float(distance_km))
+    fare = a.get("base", 26) + max(0.0, km - a.get("baseKm", 1.5)) * a.get("perKm", 17)
+    if night:
+        fare *= 1 + a.get("nightSurcharge", 0.25)
+    return {"auto_rs": round(fare), "cab_estimate": f"Rs {round(km * 15)}-{round(km * 22)} (varies with surge)",
+            "metro_compare": "Metro is Rs 10-30 for any metro trip in this dataset.", "note": a.get("note")}
+
+
+def _tool_emergency(kind: str = "") -> Dict[str, Any]:
+    e = DATA.get("travelEssentials", {})
+    return {"numbers": e.get("emergency", []), "metro": DATA.get("rules", {}).get("emergency"), "tips": e.get("tips", [])}
+
+
+def weather_now() -> Dict[str, Any]:
+    """Real-time Pune weather from Open-Meteo (free, no key)."""
+    r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=8, params={
+        "latitude": 18.52, "longitude": 73.86, "timezone": "Asia/Kolkata",
+        "current": "temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
+        "hourly": "precipitation_probability", "forecast_hours": 6})
+    r.raise_for_status()
+    j = r.json()
+    cur = j.get("current", {})
+    code = int(cur.get("weather_code", 0))
+    label = ("Clear" if code == 0 else "Partly cloudy" if code < 4 else "Fog" if code < 50 else
+             "Drizzle" if code < 60 else "Rain" if code < 70 else "Snow" if code < 80 else "Showers" if code < 90 else "Thunderstorm")
+    rain = max((j.get("hourly", {}).get("precipitation_probability") or [0])[:6])
+    return {"temp_c": cur.get("temperature_2m"), "feels_c": cur.get("apparent_temperature"), "condition": label,
+            "rain_chance_next_6h": rain, "wind_kmh": cur.get("wind_speed_10m"), "source": "Open-Meteo (live)"}
+
+
+def _tool_weather() -> Dict[str, Any]:
+    try:
+        return weather_now()
+    except Exception as exc:
+        return {"error": f"weather unavailable: {type(exc).__name__}"}
+
+
 TOOLS = {
+    "bus_routes": _tool_bus_routes,
+    "auto_fare": _tool_auto_fare,
+    "emergency": _tool_emergency,
+    "weather": _tool_weather,
     "web_search": _tool_web_search,
     "next_trains": _tool_next_trains,
     "accessible_route": _tool_accessible_route,
@@ -704,6 +776,14 @@ TOOLS = {
 }
 
 TOOL_DECLS = [
+    {"name": "bus_routes", "description": "PMPML city bus options between places in Pune, bus hubs next to metro stations, and the official live-tracking link. Use for any bus question or to combine metro + bus.",
+     "parameters": {"type": "OBJECT", "properties": {"origin": {"type": "STRING"}, "destination": {"type": "STRING"}}}},
+    {"name": "auto_fare", "description": "Estimate auto-rickshaw and cab fare for a distance in km in Pune, compared with metro.",
+     "parameters": {"type": "OBJECT", "properties": {"distance_km": {"type": "NUMBER"}, "night": {"type": "BOOLEAN"}}, "required": ["distance_km"]}},
+    {"name": "emergency", "description": "Emergency/helpline numbers (police, ambulance, women helpline) and safety tips. Use whenever the commuter feels unsafe, is lost, sick or in trouble.",
+     "parameters": {"type": "OBJECT", "properties": {"kind": {"type": "STRING"}}}},
+    {"name": "weather", "description": "Live Pune weather now and rain chance in the next 6 hours - use to advise umbrella, metro vs two-wheeler, etc.",
+     "parameters": {"type": "OBJECT", "properties": {}}},
     {"name": "web_search", "description": "Live Google Search. Use for anything NOT in the metro dataset: today's news, metro disruptions or announcements, events, weather, traffic, opening hours of places, new line openings, general Pune knowledge, or to double-check facts.",
      "parameters": {"type": "OBJECT", "properties": {"query": {"type": "STRING"}}, "required": ["query"]}},
     {"name": "next_trains", "description": "Current IST time and estimated minutes until the next trains at a station, per line and direction, plus last train. Use for 'when is the next train', 'am I too late', 'is metro running now'.",
@@ -724,20 +804,43 @@ TOOL_DECLS = [
 
 
 def _gemini_call(contents: List[Dict[str, Any]], system: str, timeout: int = 40) -> Dict[str, Any]:
-    payload = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": contents,
-        "tools": [{"functionDeclarations": TOOL_DECLS}],
-        "generationConfig": {"temperature": 0.4},
-    }
-    resp = requests.post(GEMINI_URL.format(model=GEMINI_MODEL),
-                         headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
-                         json=payload, timeout=timeout)
-    resp.raise_for_status()
-    cands = resp.json().get("candidates") or []
-    if not cands:
-        raise RuntimeError("Gemini returned no candidates")
-    return cands[0].get("content") or {"role": "model", "parts": []}
+    """One agent turn. Walks the model chain so a per-model quota hit does not end the demo."""
+    errors: List[str] = []
+    for model in (GEMINI_MODELS or [GEMINI_MODEL]):
+        payload = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": contents,
+            "tools": [{"functionDeclarations": TOOL_DECLS}],
+            "generationConfig": {
+                "temperature": 0.4,
+                "maxOutputTokens": 700,
+                "thinkingConfig": {"thinkingBudget": 0},
+            },
+        }
+        try:
+            resp = requests.post(GEMINI_URL.format(model=model),
+                                 headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                                 json=payload, timeout=timeout)
+            if resp.status_code in (404, 429):
+                errors.append(f"{model}: HTTP {resp.status_code}")
+                continue
+            if resp.status_code == 400:
+                payload["generationConfig"].pop("thinkingConfig", None)
+                resp = requests.post(GEMINI_URL.format(model=model),
+                                     headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                                     json=payload, timeout=timeout)
+                if resp.status_code in (404, 429):
+                    errors.append(f"{model}: HTTP {resp.status_code}")
+                    continue
+            resp.raise_for_status()
+            cands = resp.json().get("candidates") or []
+            if not cands:
+                raise RuntimeError("Gemini returned no candidates")
+            LAST_MODEL["name"] = model
+            return cands[0].get("content") or {"role": "model", "parts": []}
+        except requests.RequestException as exc:
+            errors.append(f"{model}: {type(exc).__name__}")
+    raise RuntimeError("Gemini unavailable (" + ", ".join(errors[-4:]) + ")")
 
 
 ACCESSIBLE_PROMPT = (
@@ -766,7 +869,7 @@ def run_agent(question: str, history: List[Dict[str, str]], language: str, conte
 
     trace: List[Dict[str, Any]] = []
     actions: List[Dict[str, Any]] = []
-    for _ in range(5):
+    for _ in range(3):
         content = _gemini_call(contents, system)
         parts = content.get("parts") or []
         calls = [p["functionCall"] for p in parts if "functionCall" in p]
@@ -864,6 +967,24 @@ def next_api(sid: str) -> Dict[str, Any]:
     return next_trains(sid)
 
 
+@app.get("/api/weather")
+def weather_api() -> Dict[str, Any]:
+    try:
+        return weather_now()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Weather unavailable: {type(exc).__name__}")
+
+
+@app.get("/api/bus")
+def bus_api(origin: str = "", destination: str = "") -> Dict[str, Any]:
+    return _tool_bus_routes(origin[:80], destination[:80])
+
+
+@app.get("/api/essentials")
+def essentials_api() -> Dict[str, Any]:
+    return DATA.get("travelEssentials", {})
+
+
 @app.get("/api/ticketing")
 def ticketing() -> Dict[str, Any]:
     return DATA.get("ticketing", {})
@@ -942,7 +1063,7 @@ def ask(req: AskRequest) -> Dict[str, Any]:
             answer_text = result["answer"]
             trace = result["trace"]
             agent_actions = result["actions"]
-            engine = f"gemini-agent:{GEMINI_MODEL}"
+            engine = "gemini-agent:" + LAST_MODEL["name"]
         except Exception as exc:  # keep the demo alive if the model call fails
             answer_text = _fallback_answer(question, found)
             engine = "offline"
@@ -956,7 +1077,7 @@ def ask(req: AskRequest) -> Dict[str, Any]:
         "question": question,
         "answer": answer_text,
         "language": req.language or "auto",
-        "language_name": language_name,
+        "language_name": _language_label(req.language),
         "engine": engine,
         "model": (LAST_MODEL["name"] if GEMINI_KEY else None),
         "route": route,

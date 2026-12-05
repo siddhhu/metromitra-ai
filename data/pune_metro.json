@@ -1320,5 +1320,193 @@
       "q": "Is the metro wheelchair accessible?",
       "a": "Stations in this dataset have lifts, ramps and accessible toilets; ask the help desk for assistance."
     }
-  ]
+  ],
+  "buses": {
+    "note": "Indicative PMPML routes for the demo - numbers and stops change; confirm on the official PMPML app/website or at the stop. Live bus location is only available in PMPML's official tracking app.",
+    "official": {
+      "label": "PMPML official site (routes, live tracking app link)",
+      "url": "https://www.pmpml.org/"
+    },
+    "hubs": [
+      {
+        "id": "swargate-bus",
+        "name": "Swargate bus depot",
+        "nearMetro": "swargate",
+        "walkMin": 4
+      },
+      {
+        "id": "pune-station-bus",
+        "name": "Pune Station bus depot",
+        "nearMetro": "pune-station",
+        "walkMin": 5
+      },
+      {
+        "id": "shivajinagar-bus",
+        "name": "Shivajinagar bus stand",
+        "nearMetro": "shivajinagar",
+        "walkMin": 6
+      },
+      {
+        "id": "deccan-bus",
+        "name": "Deccan Gymkhana bus stop",
+        "nearMetro": "deccan",
+        "walkMin": 3
+      },
+      {
+        "id": "katraj-bus",
+        "name": "Katraj depot",
+        "nearMetro": "swargate",
+        "walkMin": 0
+      },
+      {
+        "id": "hinjawadi-bus",
+        "name": "Hinjawadi Maan phase 3",
+        "nearMetro": "hinjawadi-ph3",
+        "walkMin": 8
+      },
+      {
+        "id": "hadapsar-bus",
+        "name": "Hadapsar gadital",
+        "nearMetro": "ramwadi",
+        "walkMin": 0
+      },
+      {
+        "id": "nigdi-bus",
+        "name": "Nigdi bus stand",
+        "nearMetro": "pcmc",
+        "walkMin": 0
+      },
+      {
+        "id": "kothrud-bus",
+        "name": "Kothrud depot",
+        "nearMetro": "vanaz",
+        "walkMin": 0
+      },
+      {
+        "id": "airport-bus",
+        "name": "Pune Airport (Lohegaon)",
+        "nearMetro": "ramwadi",
+        "walkMin": 0
+      }
+    ],
+    "routes": [
+      {
+        "no": "Demo-1",
+        "from": "Swargate",
+        "to": "Katraj",
+        "via": [
+          "Padmavati",
+          "Bharati Vidyapeeth"
+        ],
+        "everyMin": 10,
+        "fare": "₹10-20"
+      },
+      {
+        "no": "Demo-2",
+        "from": "Pune Station",
+        "to": "Pune Airport",
+        "via": [
+          "Yerawada",
+          "Viman Nagar"
+        ],
+        "everyMin": 30,
+        "fare": "₹25-40"
+      },
+      {
+        "no": "Demo-3",
+        "from": "Ramwadi",
+        "to": "Hadapsar",
+        "via": [
+          "Kharadi bypass",
+          "Magarpatta"
+        ],
+        "everyMin": 15,
+        "fare": "₹15-25"
+      },
+      {
+        "no": "Demo-4",
+        "from": "PCMC",
+        "to": "Nigdi",
+        "via": [
+          "Akurdi",
+          "Chinchwad"
+        ],
+        "everyMin": 10,
+        "fare": "₹10-20"
+      },
+      {
+        "no": "Demo-5",
+        "from": "Vanaz",
+        "to": "Kothrud depot",
+        "via": [
+          "Paud Road"
+        ],
+        "everyMin": 8,
+        "fare": "₹10"
+      },
+      {
+        "no": "Demo-6",
+        "from": "Hinjawadi Phase 3",
+        "to": "Wakad",
+        "via": [
+          "Hinjawadi Phase 2",
+          "Shivaji Chowk"
+        ],
+        "everyMin": 12,
+        "fare": "₹15-25"
+      },
+      {
+        "no": "Demo-7",
+        "from": "Shivajinagar",
+        "to": "Aundh",
+        "via": [
+          "University Circle",
+          "Bremen Chowk"
+        ],
+        "everyMin": 12,
+        "fare": "₹10-20"
+      }
+    ]
+  },
+  "travelEssentials": {
+    "emergency": [
+      {
+        "label": "All emergencies",
+        "number": "112"
+      },
+      {
+        "label": "Police",
+        "number": "100"
+      },
+      {
+        "label": "Ambulance",
+        "number": "108"
+      },
+      {
+        "label": "Women helpline",
+        "number": "1091"
+      },
+      {
+        "label": "Fire",
+        "number": "101"
+      }
+    ],
+    "autoFare": {
+      "baseKm": 1.5,
+      "base": 26,
+      "perKm": 17,
+      "nightSurcharge": 0.25,
+      "night": "00:00-05:00",
+      "note": "Indicative Pune RTO meter rates - check the current tariff card."
+    },
+    "cab": {
+      "perKm": "₹15-22",
+      "note": "App cabs vary by surge; compare in the cab app."
+    },
+    "tips": [
+      "Keep a little change or UPI ready for autos.",
+      "Insist on the meter or agree the fare before starting.",
+      "Share your live trip with a friend at night."
+    ]
+  }
 }
