@@ -53,7 +53,8 @@ start with "where am I right now?".
 
 **2. Coarse, tab-scoped, user-visible.** The browser fix is rounded to 3 decimals (≈100 m) **in the
 client**, kept in `sessionStorage` for that tab only, and shown back as
-*"📍 Near Shivajinagar · 630 m · 8 min walk"*. It is sent to MetroMitra's own backend and nowhere else.
+*"📍 Near Shivajinagar · 630 m · 8 min walk"*. It goes only to MetroMitra's backend; the one third
+party that sees the coordinates is Open-Meteo, and only to fill the weather card.
 
 **3. Server-side matching (`GET /api/nearest`).** `backend/app.py` haversines the fix against all 38
 station coordinates in `data/pune_metro.json` and returns the closest 3 with:
