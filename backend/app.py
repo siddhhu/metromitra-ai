@@ -13,6 +13,7 @@ Run:  uvicorn app:app --reload --port 8000
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import time
@@ -33,6 +34,16 @@ DATA = json.loads((ROOT / "data" / "pune_metro.json").read_text(encoding="utf-8"
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+# Quotas are per model, so a dead model (429/404) should not take the demo down:
+# try the chain in order. Override with GEMINI_MODELS="model-a,model-b".
+GEMINI_MODELS = [m.strip() for m in os.getenv(
+    "GEMINI_MODELS",
+    "gemini-flash-latest,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-flash-lite-latest",
+).split(",") if m.strip()]
+LAST_MODEL = {"name": GEMINI_MODELS[0] if GEMINI_MODELS else GEMINI_MODEL}
+_RESPONSE_CACHE: Dict[str, Tuple[float, str]] = {}
+CACHE_TTL_SECONDS = 3600
 
 # Language codes the UI offers map to the name the model is told to answer in.
 LANG_NAMES = {
@@ -242,9 +253,18 @@ STUB_VISION = {
 
 
 def gemini_generate(parts: List[Dict[str, Any]], *, json_mode: bool = False, temperature: float = 0.3, timeout: int = 45) -> str:
-    """One call into Gemini; returns the concatenated text of the first candidate."""
+    """Call Gemini, walking a model chain on quota/model errors, and cache plain-text answers."""
     if not GEMINI_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
+
+    cache_key = None
+    if not json_mode:
+        fingerprint = json.dumps(parts, sort_keys=True, ensure_ascii=False) + f"|{temperature}"
+        cache_key = hashlib.sha256(fingerprint.encode()).hexdigest()
+        hit = _RESPONSE_CACHE.get(cache_key)
+        if hit and (time.time() - hit[0]) < CACHE_TTL_SECONDS:
+            return hit[1]
+
     generation: Dict[str, Any] = {
         "temperature": temperature,
         "maxOutputTokens": 900 if json_mode else 320,
@@ -252,42 +272,45 @@ def gemini_generate(parts: List[Dict[str, Any]], *, json_mode: bool = False, tem
     if json_mode:
         generation["responseMimeType"] = "application/json"
     else:
-        # Long "thinking" pauses turn a 2 s answer into a 40 s wait; the demo needs the short answer.
+        # Thinking pauses turn a 2 s answer into a 40 s wait; the demo wants the short answer.
         generation["thinkingConfig"] = {"thinkingBudget": 0}
 
-    payload = {"contents": [{"role": "user", "parts": parts}], "generationConfig": generation}
-    last_error: Optional[Exception] = None
-    resp = None
-    for attempt in range(3):
-        try:
-            resp = requests.post(
-                GEMINI_URL.format(model=GEMINI_MODEL),
-                headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
-                json=payload,
-                timeout=timeout,
-            )
-            if resp.status_code == 400 and "thinkingConfig" in generation:
-                # Model without thinking controls - drop the hint and try again.
-                generation.pop("thinkingConfig", None)
-                resp = None
-                continue
-            resp.raise_for_status()
-            break
-        except requests.RequestException as exc:
-            last_error = exc
-            resp = None
-            if attempt < 2:
-                time.sleep(1.2 * (attempt + 1))  # rate limits on the free tier are usually a blip
-    if resp is None:
-        raise last_error if last_error else RuntimeError("Gemini request failed")
-    candidates = resp.json().get("candidates") or []
-    if not candidates:
-        raise RuntimeError("Gemini returned no candidates")
-    chunks = [p.get("text", "") for p in candidates[0].get("content", {}).get("parts", [])]
-    text = "".join(chunks).strip()
-    if not text:
-        raise RuntimeError("Gemini returned an empty answer")
-    return text
+    errors: List[str] = []
+    for model in (GEMINI_MODELS or [GEMINI_MODEL]):
+        payload = {"contents": [{"role": "user", "parts": parts}], "generationConfig": generation}
+        for attempt in range(2):
+            try:
+                resp = requests.post(
+                    GEMINI_URL.format(model=model),
+                    headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=timeout,
+                )
+                if resp.status_code in (404, 429):
+                    errors.append(f"{model}: HTTP {resp.status_code}")
+                    break  # this model is out of quota or unavailable - move down the chain
+                if resp.status_code == 400 and "thinkingConfig" in generation:
+                    generation.pop("thinkingConfig", None)  # model without thinking controls
+                    continue
+                resp.raise_for_status()
+                candidates = resp.json().get("candidates") or []
+                if not candidates:
+                    raise RuntimeError("no candidates")
+                chunks = [p.get("text", "") for p in candidates[0].get("content", {}).get("parts", [])]
+                text = "".join(chunks).strip()
+                if not text:
+                    raise RuntimeError("empty answer")
+                LAST_MODEL["name"] = model
+                if cache_key:
+                    if len(_RESPONSE_CACHE) > 200:
+                        _RESPONSE_CACHE.clear()
+                    _RESPONSE_CACHE[cache_key] = (time.time(), text)
+                return text
+            except (requests.RequestException, RuntimeError) as exc:
+                errors.append(f"{model}: {type(exc).__name__}" if not isinstance(exc, requests.RequestException) else f"{model}: {type(exc).__name__}")
+                if attempt == 0:
+                    time.sleep(0.8)
+    raise RuntimeError("Gemini unavailable (" + ", ".join(errors[-4:]) + ")")
 
 
 def gemini_vision(image_bytes: bytes, mime: str, language: str = "en") -> Dict[str, Any]:
@@ -300,7 +323,7 @@ def gemini_vision(image_bytes: bytes, mime: str, language: str = "en") -> Dict[s
         temperature=0.2,
     )
     data = json.loads(text)
-    data["source"] = f"gemini:{GEMINI_MODEL}"
+    data["source"] = f"gemini:{LAST_MODEL['name']}"
     return data
 
 
@@ -507,7 +530,10 @@ AGENT_PROMPT = (
     "Use the conversation so far to resolve words like 'there', 'back', 'same station'. "
     "If the commuter's current station is known from a sign photo, it is given as CONTEXT.\n"
     "Timings, facilities and rules are an indicative snapshot - add a short 'confirm with staff/official app' note when you use them.\n"
-    "Reply in 2-4 short sentences of plain text, warm and practical. No markdown."
+    "You are not limited to stored data: THINK step by step about what the commuter really needs (time, cost, comfort, "
+    "safety, weather, crowding) and combine tools with reasoning. Compare options (metro vs auto vs bus), suggest the "
+    "best choice and say why. For live or outside-the-dataset facts call web_search; label general knowledge as such.\n"
+    "Reply in 2-5 short sentences of plain text, warm and practical. No markdown."
 )
 
 STATION_ENUM_HINT = "Station id or name, e.g. 'swargate', 'Civil Court', 'Hinjawadi Phase 1'."
@@ -645,7 +671,29 @@ def _tool_accessible_route(origin: str, destination: str) -> Dict[str, Any]:
     return r
 
 
+def _tool_web_search(query: str) -> Dict[str, Any]:
+    """Live Google Search via Gemini grounding, for anything the dataset cannot know."""
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": "Pune, India context. Answer concisely with facts from search: " + query[:300]}]}],
+        "tools": [{"google_search": {}}],
+        "generationConfig": {"temperature": 0.2},
+    }
+    resp = requests.post(GEMINI_URL.format(model=GEMINI_MODEL),
+                         headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                         json=payload, timeout=30)
+    resp.raise_for_status()
+    cand = (resp.json().get("candidates") or [{}])[0]
+    text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", [])).strip()
+    sources = []
+    for ch in (cand.get("groundingMetadata") or {}).get("groundingChunks", [])[:4]:
+        web = ch.get("web") or {}
+        if str(web.get("uri", "")).startswith("https://"):
+            sources.append({"title": web.get("title", "source")[:80], "url": web["uri"]})
+    return {"findings": text[:1500], "sources": sources}
+
+
 TOOLS = {
+    "web_search": _tool_web_search,
     "next_trains": _tool_next_trains,
     "accessible_route": _tool_accessible_route,
     "plan_route": _tool_plan_route,
@@ -656,6 +704,8 @@ TOOLS = {
 }
 
 TOOL_DECLS = [
+    {"name": "web_search", "description": "Live Google Search. Use for anything NOT in the metro dataset: today's news, metro disruptions or announcements, events, weather, traffic, opening hours of places, new line openings, general Pune knowledge, or to double-check facts.",
+     "parameters": {"type": "OBJECT", "properties": {"query": {"type": "STRING"}}, "required": ["query"]}},
     {"name": "next_trains", "description": "Current IST time and estimated minutes until the next trains at a station, per line and direction, plus last train. Use for 'when is the next train', 'am I too late', 'is metro running now'.",
      "parameters": {"type": "OBJECT", "properties": {"station": {"type": "STRING", "description": STATION_ENUM_HINT}}, "required": ["station"]}},
     {"name": "accessible_route", "description": "Route plus lift / wheelchair availability at origin, interchanges and destination. Use for elderly, wheelchair, pram or visually impaired commuters, or whenever accessibility mode is on.",
@@ -733,6 +783,9 @@ def run_agent(question: str, history: List[Dict[str, str]], language: str, conte
             except Exception as exc:  # tool misuse should not kill the turn
                 result = {"error": f"{type(exc).__name__}: {exc}"}
             trace.append({"tool": name, "args": args, "ok": "error" not in result})
+            if name == "web_search" and "error" not in result:
+                for src in result.get("sources", []):
+                    actions.append({"type": "source", **src})
             if name == "book_ticket" and "error" not in result:
                 actions.append({"type": "book", "from": result["origin_id"], "to": result["destination_id"], "fare": result["fare_rs"]})
             if name in ("plan_route", "accessible_route") and "error" not in result:
@@ -777,8 +830,9 @@ def health() -> Dict[str, Any]:
         "status": "ok",
         "service": "metromitra-ai",
         "gemini": bool(GEMINI_KEY),
-        "engine": f"gemini:{GEMINI_MODEL}" if GEMINI_KEY else "offline",
-        "model": GEMINI_MODEL if GEMINI_KEY else None,
+        "engine": f"gemini:{LAST_MODEL['name']}" if GEMINI_KEY else "offline",
+        "model": LAST_MODEL["name"] if GEMINI_KEY else None,
+        "models": GEMINI_MODELS if GEMINI_KEY else [],
         "languages": sorted(LANG_NAMES.keys()),
         "lines": [LINES[k]["names"]["en"] for k in LINES],
         "stations": len(STATION),
@@ -904,7 +958,7 @@ def ask(req: AskRequest) -> Dict[str, Any]:
         "language": req.language or "auto",
         "language_name": language_name,
         "engine": engine,
-        "model": GEMINI_MODEL if GEMINI_KEY else None,
+        "model": (LAST_MODEL["name"] if GEMINI_KEY else None),
         "route": route,
         "actions": actions,
         "trace": trace,

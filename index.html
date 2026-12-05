@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="assets/styles.css" />
+<link rel="stylesheet" href="assets/ui.css" />
 </head>
 <body>
 <div class="glow glow-a"></div>
@@ -36,19 +37,132 @@
   </div>
 </header>
 
-<div class="subbar">
-  <p class="kicker"><span class="dot"></span> <span data-i18n="kicker">Pune Metro · prototype demo</span></p>
-  <button type="button" id="demoBtn" class="ghost-btn"><span class="play">▶</span> <span data-i18n="demo">Play guided demo</span></button>
+<section class="hero">
+  <div class="hero-left">
+    <p class="kicker"><span class="dot"></span> <span data-i18n="kicker">Pune Metro · prototype demo</span></p>
+    <h2 class="hero-title">Namaskar! Where are we going today?</h2>
+    <p class="hero-sub">A Gemini agent that sees signs, speaks your language, plans, thinks, searches live and books &mdash; for every commuter.</p>
+    <div class="hero-actions">
+      <button type="button" class="qa" data-go="ask"><span>🤖</span><b>Ask the agent</b><small>Any question, any language</small></button>
+      <button type="button" class="qa" data-go="journey"><span>🧭</span><b>Plan a trip</b><small>Route, fare, last mile</small></button>
+      <button type="button" class="qa" data-go="scan"><span>📷</span><b>Scan a sign</b><small>Gemini vision</small></button>
+      <button type="button" class="qa" data-go="map"><span>🚇</span><b>Live map</b><small>Next trains, facilities</small></button>
+    </div>
+  </div>
+  <div class="hero-right">
+    <div class="clock-card">
+      <div class="clock" id="liveClock">--:--</div>
+      <div class="clock-sub">Pune · IST · <span id="serviceState">checking service…</span></div>
+      <div class="ticker" id="ticker" aria-live="polite">Loading live board…</div>
+    </div>
+    <button type="button" id="demoBtn" class="ghost-btn demo-btn"><span class="play">▶</span> <span data-i18n="demo">Play guided demo</span></button>
+  </div>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="MetroMitra sections">
+  <button role="tab" data-tab="ask" aria-selected="true">🤖 <span>Ask AI</span></button>
+  <button role="tab" data-tab="journey" aria-selected="false">🧭 <span>Journey</span></button>
+  <button role="tab" data-tab="scan" aria-selected="false">📷 <span>Scan sign</span></button>
+  <button role="tab" data-tab="map" aria-selected="false">🗺️ <span>Live map</span></button>
+</nav>
+
+<main class="panes">
+<div class="pane" data-pane="ask">
+<section class="panel chat-panel" id="chatPanel" aria-labelledby="chatTitle">
+  <div class="chat-head">
+    <div class="chat-head-text">
+      <h2 id="chatTitle">Ask anything, in any language</h2>
+      <p id="chatSub">Free-form questions, answered live by Gemini and grounded in the Pune Metro network.</p>
+    </div>
+    <div class="chat-lang">
+      <span class="pill pill-gemini" id="enginePill"><span class="spark">✦</span> <span id="engineText">Checking Gemini…</span></span>
+      <label class="sr-only" for="askLang">Answer language</label>
+      <select id="askLang" class="lang-select">
+        <option value="auto" selected>Auto — same as question</option>
+        <option value="en">English</option>
+        <option value="hi">हिंदी · Hindi</option>
+        <option value="mr">मराठी · Marathi</option>
+        <option value="bn">বাংলা · Bengali</option>
+        <option value="ta">தமிழ் · Tamil</option>
+        <option value="te">తెలుగు · Telugu</option>
+        <option value="gu">ગુજરાતી · Gujarati</option>
+        <option value="kn">ಕನ್ನಡ · Kannada</option>
+        <option value="ml">മലയാളം · Malayalam</option>
+        <option value="pa">ਪੰਜਾਬੀ · Punjabi</option>
+        <option value="ur">اردو · Urdu</option>
+        <option value="ne">नेपाली · Nepali</option>
+        <option value="kok">कोंकणी · Konkani</option>
+      </select>
+      <input id="askLangOther" class="lang-other" type="text" placeholder="or type a language" autocomplete="off" />
+    </div>
+  </div>
+
+  <div class="chat-log" id="chatLog" aria-live="polite"></div>
+
+  <div class="chips chat-chips" id="chatChips"></div>
+
+  <form class="chat-form" id="chatForm" autocomplete="off">
+    <textarea id="askQuestion" rows="1" placeholder="Ask anything — routes, exits, fares, accessibility…"></textarea>
+    <button type="button" id="chatMic" class="icon-btn" title="Speak" aria-label="Speak your question">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button type="submit" class="send-btn" id="askSend"><span>Ask</span> <span aria-hidden="true">→</span></button>
+  </form>
+
+  <p class="chat-note">Answers come from Gemini, grounded on this network snapshot — English, हिंदी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, اردو, नेपाली and any language you type.</p>
+</section>
+
 </div>
 
-<main class="stage">
-  <!-- LEFT: ask -->
-  <section class="panel ask-panel" aria-labelledby="askTitle">
+<div class="pane" data-pane="journey" hidden>
+  <section class="panel ask-panel">
     <div class="panel-head">
-      <h2 id="askTitle" data-i18n="askTitle">Ask MetroMitra</h2>
+      <h2 data-i18n="askTitle">Ask MetroMitra</h2>
       <p data-i18n="askSub">Snap a sign, speak or type — in English, हिंदी or मराठी.</p>
     </div>
+    <form class="askbox" id="askForm" autocomplete="off">
+      <input id="query" type="text" data-i18n-placeholder="queryPlaceholder" placeholder="e.g. How do I get from Civil Court to Hinjawadi Phase 1?" />
+      <button type="button" id="micBtn" class="icon-btn" title="Speak" aria-label="Speak">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button type="submit" class="send-btn" id="askBtn"><span data-i18n="send">Plan journey</span> <span aria-hidden="true">→</span></button>
+    </form>
 
+    <div class="chips" id="chips"></div>
+  </section>
+  <!-- RIGHT: plan -->
+  <section class="panel plan-panel" aria-labelledby="planTitle">
+    <div class="panel-head plan-head">
+      <div>
+        <h2 id="planTitle" data-i18n="planTitle">Your journey</h2>
+        <p id="planSub" data-i18n="planSub">Interchange-aware routing across Purple, Pink and Aqua lines.</p>
+      </div>
+      <span class="pill pill-live" id="planBadge" hidden><span class="dot"></span><span data-i18n="verified">Verified route</span></span>
+    </div>
+
+    <div class="empty" id="emptyState">
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <circle cx="60" cy="60" r="44" opacity=".25"/>
+          <path d="M30 78h60M40 78V46a20 20 0 0 1 40 0v32" opacity=".5"/>
+          <circle cx="47" cy="60" r="4"/><circle cx="73" cy="60" r="4"/>
+          <path d="M52 90v8M68 90v8"/>
+        </svg>
+      </div>
+      <h3 data-i18n="emptyTitle">Your journey plan appears here</h3>
+      <p data-i18n="emptyBody">Upload a photo and ask a question — or tap “Play guided demo”.</p>
+    </div>
+
+    <div class="plan" id="planBody" hidden></div>
+  </section>
+</div>
+
+<div class="pane" data-pane="scan" hidden>
+  <section class="panel scan-panel">
+    <div class="panel-head">
+      <h2>Point, shoot, understand</h2>
+      <p>Photograph any exit board, platform sign or route map. Gemini reads it, translates it and figures out where you are.</p>
+    </div>
     <label class="dropzone" id="dropzone" for="fileInput">
       <input type="file" id="fileInput" accept="image/*" hidden />
       <div class="drop-inner" id="dropInner">
@@ -85,49 +199,16 @@
       <div class="vision-body" id="visionBody" hidden></div>
     </div>
 
-    <form class="askbox" id="askForm" autocomplete="off">
-      <input id="query" type="text" data-i18n-placeholder="queryPlaceholder" placeholder="e.g. How do I get from Civil Court to Hinjawadi Phase 1?" />
-      <button type="button" id="micBtn" class="icon-btn" title="Speak" aria-label="Speak">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      </button>
-      <button type="submit" class="send-btn" id="askBtn"><span data-i18n="send">Plan journey</span> <span aria-hidden="true">→</span></button>
-    </form>
-
-    <div class="chips" id="chips"></div>
   </section>
+</div>
 
-  <!-- RIGHT: plan -->
-  <section class="panel plan-panel" aria-labelledby="planTitle">
-    <div class="panel-head plan-head">
-      <div>
-        <h2 id="planTitle" data-i18n="planTitle">Your journey</h2>
-        <p id="planSub" data-i18n="planSub">Interchange-aware routing across Purple, Pink and Aqua lines.</p>
-      </div>
-      <span class="pill pill-live" id="planBadge" hidden><span class="dot"></span><span data-i18n="verified">Verified route</span></span>
-    </div>
-
-    <div class="empty" id="emptyState">
-      <div class="empty-art" aria-hidden="true">
-        <svg viewBox="0 0 120 120" width="90" height="90" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-          <circle cx="60" cy="60" r="44" opacity=".25"/>
-          <path d="M30 78h60M40 78V46a20 20 0 0 1 40 0v32" opacity=".5"/>
-          <circle cx="47" cy="60" r="4"/><circle cx="73" cy="60" r="4"/>
-          <path d="M52 90v8M68 90v8"/>
-        </svg>
-      </div>
-      <h3 data-i18n="emptyTitle">Your journey plan appears here</h3>
-      <p data-i18n="emptyBody">Upload a photo and ask a question — or tap “Play guided demo”.</p>
-    </div>
-
-    <div class="plan" id="planBody" hidden></div>
-  </section>
-</main>
-
+<div class="pane" data-pane="map" hidden>
 <section class="map-panel" aria-label="Pune Metro network map">
   <div class="map-head">
     <div>
       <h2 data-i18n="mapTitle">Pune Metro network</h2>
       <p data-i18n="mapSub">Purple · Pink · Aqua — schematic prototype view</p>
+      <p class="map-hint">👆 Tap any station for next trains, lifts, exits &amp; nearby places · moving dots are simulated trains</p>
     </div>
     <div class="legend">
       <span><i style="background:#7c4dff"></i><span data-i18n="linePurple">Purple</span></span>
@@ -141,50 +222,11 @@
   </div>
 </section>
 
-<section class="panel chat-panel" id="chatPanel" aria-labelledby="chatTitle">
-  <div class="chat-head">
-    <div class="chat-head-text">
-      <h2 id="chatTitle">Ask anything, in any language</h2>
-      <p id="chatSub">Free-form questions, answered live by Gemini and grounded in the Pune Metro network.</p>
-    </div>
-    <div class="chat-lang">
-      <span class="pill pill-gemini" id="enginePill"><span class="spark">✦</span> <span id="engineText">Checking Gemini…</span></span>
-      <label class="sr-only" for="askLang">Answer language</label>
-      <select id="askLang" class="lang-select">
-        <option value="auto" selected>Auto — same as question</option>
-        <option value="en">English</option>
-        <option value="hi">हिंदी · Hindi</option>
-        <option value="mr">मराठी · Marathi</option>
-        <option value="bn">বাংলা · Bengali</option>
-        <option value="ta">தமிழ் · Tamil</option>
-        <option value="te">తెలుగు · Telugu</option>
-        <option value="gu">ગુજરાતી · Gujarati</option>
-        <option value="kn">ಕನ್ನಡ · Kannada</option>
-        <option value="ml">മലയാളം · Malayalam</option>
-        <option value="pa">ਪੰਜਾਬੀ · Punjabi</option>
-        <option value="ur">اردو · Urdu</option>
-        <option value="ne">नेपाली · Nepali</option>
-        <option value="kok">कोंकणी · Konkani</option>
-      </select>
-      <input id="askLangOther" class="lang-other" type="text" placeholder="or type a language" autocomplete="off" />
-    </div>
-  </div>
+</div>
+</main>
 
-  <div class="chat-log" id="chatLog" aria-live="polite"></div>
-  <div class="station-card" id="stationCard" hidden></div>
-
-  <div class="chips chat-chips" id="chatChips"></div>
-
-  <form class="chat-form" id="chatForm" autocomplete="off">
-    <textarea id="askQuestion" rows="1" placeholder="Ask anything — routes, exits, fares, accessibility…"></textarea>
-    <button type="button" id="chatMic" class="icon-btn" title="Speak" aria-label="Speak your question">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-    </button>
-    <button type="submit" class="send-btn" id="askSend"><span>Ask</span> <span aria-hidden="true">→</span></button>
-  </form>
-
-  <p class="chat-note">Answers come from Gemini, grounded on this network snapshot — English, हिंदी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, اردو, नेपाली and any language you type.</p>
-</section>
+<div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+<div class="station-card sheet" id="stationCard" hidden></div>
 
 <footer class="foot">
   <span data-i18n="footLeft">MetroMitra AI · hackathon prototype · demo transit data</span>
@@ -194,5 +236,6 @@
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
 <script src="assets/suvidha.js"></script>
+<script src="assets/ui.js"></script>
 </body>
 </html>

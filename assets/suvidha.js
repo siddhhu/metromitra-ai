@@ -168,6 +168,21 @@
       body.appendChild(tr);
     }
 
+    const srcs = (res.actions || []).filter((a) => a.type === "source");
+    if (srcs.length) {
+      const box = el("div", "sources");
+      box.appendChild(el("span", "agent-label", "🔎 Live sources"));
+      srcs.forEach((x) => {
+        try {
+          const u = new URL(x.url);
+          if (u.protocol !== "https:") return;
+          const a = el("a", null, x.title || u.hostname);
+          a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer nofollow";
+          box.appendChild(a);
+        } catch (e) { /* skip bad url */ }
+      });
+      body.appendChild(box);
+    }
     let routeShown = false;
     (res.actions || []).forEach((a) => {
       if (a.type === "book") body.appendChild(bookBlock(a.from, a.to, a.fare));
