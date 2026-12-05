@@ -8,9 +8,20 @@
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------------- tabs ---------------- */
+  // Safety net: no form in this single-page app should ever reload the page,
+  // even if a handler failed to load. Real handlers still run (bubble phase).
+  document.addEventListener("submit", (e) => e.preventDefault(), true);
+
+  let currentTab = null;
   function go(tab, opts) {
+    const same = tab === currentTab;
+    currentTab = tab;
     $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-    $$(".pane").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+    $$(".pane").forEach((p) => {
+      p.hidden = p.dataset.pane !== tab;
+      if (p.dataset.pane === tab && !same) { p.classList.remove("enter"); void p.offsetWidth; p.classList.add("enter"); }
+    });
+    if (same) return;
     if (!(opts && opts.noScroll)) {
       const pane = $('.pane[data-pane="' + tab + '"]');
       const nav = $(".tabs");

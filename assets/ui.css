@@ -308,3 +308,7 @@ body.a11y .card { background: #000 !important; border-color: #fff !important; }
   .c-trip .swap { align-self: center; }
 }
 .tabs button:focus:not(:focus-visible) { outline: none; }
+/* animate a pane only when switching to it, not on every question */
+.pane { animation: none; }
+.pane.enter { animation: paneIn .3s ease both; }
+.chat-log { overflow-anchor: none; }
