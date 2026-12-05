@@ -29,6 +29,11 @@
     return id;
   }
 
+  function lineName(id) {
+    const l = (D.lines || []).find((x) => x.id === id);
+    return l ? l.names.en : id;
+  }
+
   async function getJSON(url, opts) {
     const r = await fetch(API + url, opts);
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -128,7 +133,7 @@
 
     Object.entries(info.timings || {}).forEach(([lid, t]) => {
       if (!t) return;
-      card.appendChild(el("div", "sc-row", "🕒 " + lid + " line: " + t.first + "–" + t.last + ", every " + t.peakEveryMin + "–" + t.offPeakEveryMin + " min"));
+      card.appendChild(el("div", "sc-row", "🕒 " + lineName(lid) + ": " + t.first + "–" + t.last + ", every " + t.peakEveryMin + "–" + t.offPeakEveryMin + " min"));
     });
     (info.exits || []).forEach((x) => card.appendChild(el("div", "sc-row", "🚪 Exit " + x.code + ": " + (x.en || x.description || ""))));
     (info.nearby || []).forEach((n) => card.appendChild(el("div", "sc-row", "📍 " + n.place)));
@@ -151,7 +156,8 @@
   }
 
   /* ---------------- agent answer decorations ---------------- */
-  const TOOL_ICON = { plan_route: "🧭", station_info: "🏢", find_place: "📍", metro_info: "📘", book_ticket: "🎟️" };
+  const TOOL_ICON = { plan_route: "🧭", accessible_route: "♿", station_info: "🏢", find_place: "📍", metro_info: "📘",
+    book_ticket: "🎟️", next_trains: "⏱️", web_search: "🔎", bus_routes: "🚌", auto_fare: "🛺", emergency: "🆘", weather: "🌦️" };
 
   document.addEventListener("metromitra:answer", (ev) => {
     const body = ev.detail.body;

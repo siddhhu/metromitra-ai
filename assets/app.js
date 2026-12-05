@@ -613,6 +613,10 @@
     } else if (found.length === 1) {
       fromId = state.currentStation || "deccan";
       toId = found[0].id;
+    } else if (window.MMUI && window.MMUI.ask) {
+      // Not a metro station (airport, a landmark, a bus question...) - let the agent plan door-to-door.
+      window.MMUI.ask(text);
+      return;
     } else {
       fromId = "civil-court";
       toId = "hinjawadi-ph1";

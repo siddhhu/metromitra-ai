@@ -297,3 +297,14 @@ body.a11y .card { background: #000 !important; border-color: #fff !important; }
 }
 .metro-scene { container-type: inline-size; }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-1px); } }
+
+/* phone fixes: readable, scrollable map; stacked trip planner */
+@media (max-width: 640px) {
+  .map-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .map-wrap #mapSvg { min-width: 780px; height: auto; }
+  .map-hint::after { content: " · swipe the map sideways"; }
+  .c-trip .field-row { flex-direction: column; align-items: stretch; }
+  .c-trip .field-row select { width: 100%; }
+  .c-trip .swap { align-self: center; }
+}
+.tabs button:focus:not(:focus-visible) { outline: none; }

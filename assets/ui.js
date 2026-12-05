@@ -12,8 +12,13 @@
     $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     $$(".pane").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     if (!(opts && opts.noScroll)) {
+      const pane = $('.pane[data-pane="' + tab + '"]');
       const nav = $(".tabs");
-      if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ behavior: "smooth" });
+      if (pane && nav) {
+        const stickyH = getComputedStyle(nav).position === "sticky" ? nav.offsetHeight : 0;
+        const top = pane.getBoundingClientRect().top + window.scrollY - stickyH - 8;
+        if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }
     }
     if (tab === "ask") { const q = $("#askQuestion"); if (q && !(opts && opts.noFocus)) q.focus({ preventScroll: true }); }
   }
@@ -21,7 +26,6 @@
   $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
   $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
     go(b.dataset.go);
-    $(".tabs").scrollIntoView({ behavior: "smooth" });
   }));
   document.addEventListener("metromitra:plan", () => go("journey", { noFocus: true }));
   $$(".sample").forEach((b) => b.addEventListener("click", () => go("scan", { noFocus: true })));
@@ -164,7 +168,6 @@
     const ta = $("#askQuestion"), form = $("#chatForm");
     if (!ta || !form || !q) return;
     go("ask", { noFocus: true });
-    $(".tabs").scrollIntoView({ behavior: "smooth" });
     ta.value = q;
     form.requestSubmit();
   }
@@ -330,6 +333,43 @@
       c.addEventListener("pointerleave", () => { c.style.transform = ""; });
     });
   }
+
+  /* ---------------- shell translations (EN / हिंदी / मराठी) ---------------- */
+  const SHELL = {
+    hi: {
+      ".tabs [data-tab=home] span": "होम", ".tabs [data-tab=ask] span": "AI से पूछें", ".tabs [data-tab=journey] span": "यात्रा",
+      ".tabs [data-tab=scan] span": "स्कैन", ".tabs [data-tab=map] span": "नक्शा",
+      ".c-hero .hero-title": "नमस्कार! आज कहाँ चलें?",
+      ".c-hero .hero-sub": "किसी भी भाषा में पूछिए — MetroMitra का Gemini एजेंट घर से मंज़िल तक प्लान करता है, सोचता है, लाइव खोजता है और बुकिंग में मदद करता है।",
+      "#heroAsk .send-btn": "पूछें ✦", ".c-weather .tag": "अभी का मौसम", ".c-trip .tag": "🧭 यात्रा प्लानर",
+      "#tripGo": "रूट दिखाएँ →", ".c-bus .tag": "🚌 PMPML बस खोजें", ".c-fare .tag": "🛺 ऑटो बनाम कैब बनाम मेट्रो",
+      ".c-sos .tag": "🆘 सुरक्षा", "#shareLoc": "📍 मेरी लोकेशन भेजें", ".c-near .tag": "📍 आसपास खोजें",
+      ".c-tools .tag": "और", ".c-recent .tag": "🕘 हाल की यात्राएँ", ".c-clock .tag": "लाइव"
+    },
+    mr: {
+      ".tabs [data-tab=home] span": "होम", ".tabs [data-tab=ask] span": "AI ला विचारा", ".tabs [data-tab=journey] span": "प्रवास",
+      ".tabs [data-tab=scan] span": "स्कॅन", ".tabs [data-tab=map] span": "नकाशा",
+      ".c-hero .hero-title": "नमस्कार! आज कुठे जायचं?",
+      ".c-hero .hero-sub": "कोणत्याही भाषेत विचारा — MetroMitra चा Gemini एजंट घर ते ठिकाण प्रवास आखतो, विचार करतो, लाइव्ह शोधतो आणि बुकिंगला मदत करतो.",
+      "#heroAsk .send-btn": "विचारा ✦", ".c-weather .tag": "सध्याचे हवामान", ".c-trip .tag": "🧭 प्रवास नियोजक",
+      "#tripGo": "मार्ग दाखवा →", ".c-bus .tag": "🚌 PMPML बस शोधा", ".c-fare .tag": "🛺 रिक्षा वि. कॅब वि. मेट्रो",
+      ".c-sos .tag": "🆘 सुरक्षा", "#shareLoc": "📍 माझे लोकेशन पाठवा", ".c-near .tag": "📍 जवळपास शोधा",
+      ".c-tools .tag": "अधिक", ".c-recent .tag": "🕘 अलीकडील प्रवास", ".c-clock .tag": "लाइव्ह"
+    }
+  };
+  const ORIGINAL = {};
+  function applyShell(code) {
+    Object.keys(SHELL.hi).forEach((sel) => {
+      const n = $(sel); if (!n) return;
+      if (!(sel in ORIGINAL)) ORIGINAL[sel] = n.textContent;
+      n.textContent = (SHELL[code] && SHELL[code][sel]) || ORIGINAL[sel];
+    });
+    const ph = $("#heroQ");
+    if (ph) ph.placeholder = code === "hi" ? "उदा. कोथरूड से एयरपोर्ट सबसे जल्दी कैसे जाएँ?" : code === "mr" ? "उदा. कोथरूडहून विमानतळावर लवकर कसे जायचे?" : "e.g. Fastest way from Kothrud to the airport with luggage?";
+    const al = $("#askLang");
+    if (al && al.value === "auto" && code !== "en") al.value = code;
+  }
+  $$(".lang-switch [data-lang]").forEach((b) => b.addEventListener("click", () => applyShell(b.dataset.lang)));
 
   /* ---------------- station card as bottom sheet ---------------- */
   const card = $("#stationCard");
