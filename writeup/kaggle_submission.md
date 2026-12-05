@@ -5,7 +5,7 @@
 > One companion for the whole journey: show it a photo of a station sign, ask a question by voice in
 > English, हिंदी or मराठी, and get an interchange-aware route with last-mile options — read aloud.
 
-**Live app:** https://metromitra-ai-xsdn.onrender.com
+**Live app:** https://metromitra-ai-637781756105.asia-south1.run.app
 **Code:** https://github.com/siddhhu/metromitra-ai
 **Demo video (2 min 30 s):** https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view
 
@@ -82,7 +82,7 @@ to a station and a line, and no language model can hallucinate a platform that d
 | Front end | Vanilla HTML/CSS/JS, no build step | Instantly loadable; works offline; nothing to break on stage |
 | Backend | Python + FastAPI (`/api/plan`, `/api/vision`, `/api/health`) | Small, typed, easy to containerise |
 | Speech | Browser SpeechRecognition + SpeechSynthesis (en-IN / hi-IN / mr-IN) | Zero-install voice in and out |
-| Deployment | Docker on Render (public demo) | One container, one URL for judges |
+| Deployment | Docker on Google Cloud Run (public demo) | One container, one URL for judges |
 
 **Data.** Station lists, exits and last-mile options are a curated snapshot of the real Pune Metro
 corridors, held in a single JSON file and shared by the front end and the API. That was a deliberate
@@ -143,8 +143,8 @@ pilot — that is the next step.
   endpoint performs real Gemini image understanding when `GEMINI_API_KEY` is configured.
 - Voice input and output depend on the browser and installed OS voices; Marathi synthesis is not
   available everywhere, and written guidance is authoritative when it is missing.
-- The public demo runs on a **free Render instance**, so the first load after inactivity can take
-  ~50 seconds.
+- The public demo runs on **Cloud Run with scale-to-zero**, so the first request after inactivity waits
+  a few seconds while the container starts.
 
 ## What's next
 
@@ -154,4 +154,4 @@ to other Indian cities on the same graph + Gemini pattern.
 
 ## Built with
 
-`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `render`
+`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `google-cloud-run`

@@ -16,8 +16,9 @@ spoken route plan, and the same journey in Marathi.
 * [**Demo video (MP4, 37 MB, in this repo)**](writeup/demo/metromitra-ai-demo.mp4)
 * [Google Drive copy](https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view)
 
-**▶ Try it live: [metromitra-ai-xsdn.onrender.com](https://metromitra-ai-xsdn.onrender.com)** — free Render
-instance, so the first load after a quiet spell takes ~50 seconds to wake up.
+**▶ Try it live: [metromitra-ai-637781756105.asia-south1.run.app](https://metromitra-ai-637781756105.asia-south1.run.app)**
+— Google Cloud Run, `asia-south1` (Mumbai). It scales to zero when idle, so the very first request of a
+new session can take a few seconds to start the container.
 
 > ⚠️ Prototype: the transit data is a curated demo snapshot, not a live GTFS feed. Not for real travel.
 
@@ -70,7 +71,7 @@ spoken, turn-by-turn journey plan.
 | **Vision model** | Gemini 2.5 Flash (multimodal) |
 | **Front end** | Vanilla HTML/CSS/JS — zero build step, works offline |
 | **Backend** | Python · FastAPI · Uvicorn |
-| **Deploy** | Docker → Render (free web service, live demo above) |
+| **Deploy** | Docker → Google Cloud Run (`asia-south1`, live demo above) |
 
 ---
 
@@ -175,17 +176,30 @@ mid-presentation.
 
 ## Deploy
 
-The live demo runs on **Render** as a single Docker web service — `render.yaml` in this repo is the
-blueprint, and `backend/Dockerfile` builds the API and the static UI into one container.
+The live demo is one container on **Google Cloud Run** (project `gdp-event-cv5se4`, region
+`asia-south1`). The root `Dockerfile` builds the API and the static UI into a single image.
 
 ```bash
-docker build -f backend/Dockerfile -t metromitra-ai .
-docker run -p 10000:10000 -e PORT=10000 metromitra-ai
-# http://127.0.0.1:10000
+# 1. build and push an amd64 image (Cloud Build, so the Mac's arm64 does not leak in)
+gcloud builds submit \
+  --tag asia-south1-docker.pkg.dev/gdp-event-cv5se4/metromitra/metromitra-ai:v2 .
+
+# 2. deploy, scale-to-zero, public
+gcloud run deploy metromitra-ai \
+  --image asia-south1-docker.pkg.dev/gdp-event-cv5se4/metromitra/metromitra-ai:v2 \
+  --region asia-south1 --allow-unauthenticated --port 8080 \
+  --memory 512Mi --min-instances 0 --max-instances 2
 ```
 
-On Render: **New → Blueprint**, pick this repo, set `GEMINI_API_KEY` as an environment variable (never
-in source control). Without a key the app still runs; `/api/vision` returns canned readings.
+Locally, the same image runs with plain Docker:
+
+```bash
+docker build -t metromitra-ai . && docker run -p 8080:8080 -e PORT=8080 metromitra-ai
+# http://127.0.0.1:8080
+```
+
+Set `GEMINI_API_KEY` as a Cloud Run environment variable (or a Secret Manager secret) — never in source
+control. Without a key the app still runs; `/api/vision` returns canned readings.
 
 ---
 
@@ -193,6 +207,7 @@ in source control). Without a key the app still runs; `/api/vision` returns cann
 
 ```
 metromitra-ai/
+├── Dockerfile              # Cloud Run image (API + static UI)
 ├── index.html              # prototype UI (no build step)
 ├── assets/
 │   ├── styles.css

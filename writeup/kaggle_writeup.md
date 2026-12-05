@@ -27,7 +27,7 @@ The wow moment: a station photograph plus a simple voice query becomes a persona
 | Routing | Deterministic graph engine over a verified Pune Metro network (not an LLM guess) |
 | Interface | Lightweight single-page web app, three languages, browser speech in/out |
 | Backend | Python / FastAPI with `/api/plan` and `/api/vision` |
-| Deployment | Containerised with Docker, deployed on Render (public demo URL) |
+| Deployment | Containerised with Docker, deployed on Google Cloud Run (public demo URL) |
 
 **Why a deterministic router?** LLMs are excellent at reading a sign and at conversation, but they
 hallucinate station sequences. We let Gemini interpret the image and the intent, then hand the
@@ -81,14 +81,14 @@ commuter's language, and voice input so the phone can stay in a pocket.
 
 ## Built with
 
-`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `render`
+`gemini` · `python` · `fastapi` · `javascript` · `html` · `css` · `docker` · `google-cloud-run`
 
 ## Links
 
 * Source repository: https://github.com/siddhhu/metromitra-ai
 * Video demo (2 min 30 s): https://drive.google.com/file/d/1yah1l9tB8wB2NcamqU0F3cbYA4yNSMit/view
 * Video (MP4 in repo): https://github.com/siddhhu/metromitra-ai/blob/main/writeup/demo/metromitra-ai-demo.mp4
-* Live prototype: https://metromitra-ai-xsdn.onrender.com (free Render instance — first load may take ~50 s after idle)
+* Live prototype: https://metromitra-ai-637781756105.asia-south1.run.app (Cloud Run, Mumbai — scales to zero, so the first load after idle can take a few seconds)
 * Screenshots: see `writeup/screenshots/` in the submission bundle
 
 ## Honest prototype notes

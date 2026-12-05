@@ -1,0 +1,11 @@
+# Keep the Cloud Build upload small: only what the container actually needs.
+.git
+.gitignore
+.DS_Store
+**/.DS_Store
+backend/.venv
+**/__pycache__
+**/*.pyc
+writeup
+*.zip
+.env
