@@ -27,6 +27,7 @@
 
   <div class="topbar-right">
     <span class="pill pill-gemini"><span class="spark">✦</span> <span data-i18n="geminiBadge">Gemini multimodal</span></span>
+    <button type="button" id="a11yBtn" class="ghost-btn a11y-btn" aria-pressed="false" title="Accessibility mode: large text, high contrast, spoken answers, simple step-by-step guidance">♿ <span>Easy mode</span></button>
     <div class="lang-switch" role="group" aria-label="Language">
       <button type="button" data-lang="en" class="active">EN</button>
       <button type="button" data-lang="hi">हिंदी</button>
@@ -140,6 +141,51 @@
   </div>
 </section>
 
+<section class="panel chat-panel" id="chatPanel" aria-labelledby="chatTitle">
+  <div class="chat-head">
+    <div class="chat-head-text">
+      <h2 id="chatTitle">Ask anything, in any language</h2>
+      <p id="chatSub">Free-form questions, answered live by Gemini and grounded in the Pune Metro network.</p>
+    </div>
+    <div class="chat-lang">
+      <span class="pill pill-gemini" id="enginePill"><span class="spark">✦</span> <span id="engineText">Checking Gemini…</span></span>
+      <label class="sr-only" for="askLang">Answer language</label>
+      <select id="askLang" class="lang-select">
+        <option value="auto" selected>Auto — same as question</option>
+        <option value="en">English</option>
+        <option value="hi">हिंदी · Hindi</option>
+        <option value="mr">मराठी · Marathi</option>
+        <option value="bn">বাংলা · Bengali</option>
+        <option value="ta">தமிழ் · Tamil</option>
+        <option value="te">తెలుగు · Telugu</option>
+        <option value="gu">ગુજરાતી · Gujarati</option>
+        <option value="kn">ಕನ್ನಡ · Kannada</option>
+        <option value="ml">മലയാളം · Malayalam</option>
+        <option value="pa">ਪੰਜਾਬੀ · Punjabi</option>
+        <option value="ur">اردو · Urdu</option>
+        <option value="ne">नेपाली · Nepali</option>
+        <option value="kok">कोंकणी · Konkani</option>
+      </select>
+      <input id="askLangOther" class="lang-other" type="text" placeholder="or type a language" autocomplete="off" />
+    </div>
+  </div>
+
+  <div class="chat-log" id="chatLog" aria-live="polite"></div>
+  <div class="station-card" id="stationCard" hidden></div>
+
+  <div class="chips chat-chips" id="chatChips"></div>
+
+  <form class="chat-form" id="chatForm" autocomplete="off">
+    <textarea id="askQuestion" rows="1" placeholder="Ask anything — routes, exits, fares, accessibility…"></textarea>
+    <button type="button" id="chatMic" class="icon-btn" title="Speak" aria-label="Speak your question">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button type="submit" class="send-btn" id="askSend"><span>Ask</span> <span aria-hidden="true">→</span></button>
+  </form>
+
+  <p class="chat-note">Answers come from Gemini, grounded on this network snapshot — English, हिंदी, मराठी, বাংলা, தமிழ், తెలుగు, ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, اردو, नेपाली and any language you type.</p>
+</section>
+
 <footer class="foot">
   <span data-i18n="footLeft">MetroMitra AI · hackathon prototype · demo transit data</span>
   <span data-i18n="footRight">Gemini vision + multilingual voice + deterministic route engine</span>
@@ -147,5 +193,6 @@
 
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/suvidha.js"></script>
 </body>
 </html>

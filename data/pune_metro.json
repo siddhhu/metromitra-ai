@@ -660,5 +660,665 @@
         "dev": "कोथरूड डेपो रिक्षा"
       }
     ]
-  }
+  },
+  "suvidhaNote": "Curated demo snapshot. Timings, facilities, rules and pass prices are indicative - always confirm on the official Maha-Metro Pune channels.",
+  "timings": {
+    "purple": {
+      "first": "06:00",
+      "last": "22:00",
+      "peakEveryMin": 7,
+      "offPeakEveryMin": 10
+    },
+    "pink": {
+      "first": "06:00",
+      "last": "22:00",
+      "peakEveryMin": 8,
+      "offPeakEveryMin": 10
+    },
+    "aqua": {
+      "first": "06:30",
+      "last": "21:30",
+      "peakEveryMin": 10,
+      "offPeakEveryMin": 15,
+      "status": "Demo corridor (Hinjawadi line) - service details indicative"
+    },
+    "peakHours": "08:00-11:00 and 17:00-20:00 on weekdays"
+  },
+  "facilities": {
+    "pashan": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "nal-stop": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "hinjawadi-ph1": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "deccan": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "swargate": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "civil-court": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "balewadi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "hinjawadi-ph3": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "mahalunge": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "hinjawadi-ph2": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "range-hills": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "shivajinagar": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "phugewadi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "bopodi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "vanaz": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "sppu": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "kasarwadi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "ramwadi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "pune-station": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "budhwar-peth": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "ruby-hall": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "sant-tukaram": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "baner": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "bund-garden": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "sambhaji-udyan": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "yerawada": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "mangalwar-peth": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "ideal-colony": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "bhosari": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "mandai": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "garware-college": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "pcmc": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler and car",
+      "atm": true,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": true
+    },
+    "anand-nagar": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "khadki": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "dapodi": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "ganeshkhind": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "kalyani-nagar": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    },
+    "pmc": {
+      "lift": true,
+      "escalator": true,
+      "toilet": true,
+      "drinkingWater": true,
+      "wheelchair": true,
+      "parking": "two-wheeler",
+      "atm": false,
+      "helpDesk": true,
+      "ticketCounter": true,
+      "ticketVendingMachine": false
+    }
+  },
+  "rules": {
+    "luggage": "One bag up to about 15 kg / 60x45x25 cm per passenger; larger items may be refused.",
+    "prohibited": "Inflammable or explosive items, weapons, pets (except service animals), foul-smelling items, alcohol consumption.",
+    "food": "Eating and drinking inside trains is not allowed.",
+    "photography": "Personal photos are generally fine; commercial shoots need permission.",
+    "lostFound": "Report to the station controller / customer care desk at any station.",
+    "women": "First coach in direction of travel is reserved for women.",
+    "seniors": "Reserved seats for senior citizens, differently-abled and pregnant women in every coach.",
+    "emergency": "Use the emergency talk-back button in the coach or contact station staff; dial 112 for police/medical emergencies."
+  },
+  "passes": {
+    "ticketTypes": [
+      "Mobile QR ticket (official Pune Metro app)",
+      "Paper QR ticket at counter / vending machine",
+      "NCMC smart card (tap-in, tap-out)",
+      "Return-journey QR"
+    ],
+    "discounts": "Indicative: discounts on NCMC card and for students on weekends; check the official app for current offers.",
+    "children": "Children below about 90 cm height travel free when accompanied.",
+    "card": "NCMC card can be bought and topped up at station ticket counters."
+  },
+  "nearby": {
+    "pune-station": [
+      {
+        "place": "Pune Railway Station",
+        "type": "rail"
+      },
+      {
+        "place": "Pune Station bus depot (PMPML)",
+        "type": "bus"
+      }
+    ],
+    "ruby-hall": [
+      {
+        "place": "Ruby Hall Clinic",
+        "type": "hospital"
+      }
+    ],
+    "swargate": [
+      {
+        "place": "Swargate MSRTC bus stand",
+        "type": "bus"
+      },
+      {
+        "place": "Saras Baug",
+        "type": "landmark"
+      }
+    ],
+    "sppu": [
+      {
+        "place": "Savitribai Phule Pune University",
+        "type": "college"
+      }
+    ],
+    "garware-college": [
+      {
+        "place": "Garware College",
+        "type": "college"
+      }
+    ],
+    "deccan": [
+      {
+        "place": "Deccan Gymkhana / FC Road",
+        "type": "landmark"
+      }
+    ],
+    "mandai": [
+      {
+        "place": "Mahatma Phule Mandai market",
+        "type": "market"
+      },
+      {
+        "place": "Dagdusheth Ganpati temple (walk)",
+        "type": "landmark"
+      }
+    ],
+    "budhwar-peth": [
+      {
+        "place": "Shaniwar Wada (walk)",
+        "type": "landmark"
+      }
+    ],
+    "pmc": [
+      {
+        "place": "Pune Municipal Corporation HQ",
+        "type": "government"
+      }
+    ],
+    "civil-court": [
+      {
+        "place": "District Court",
+        "type": "government"
+      }
+    ],
+    "shivajinagar": [
+      {
+        "place": "Shivajinagar railway station & bus stand",
+        "type": "rail"
+      },
+      {
+        "place": "COEP Tech",
+        "type": "college"
+      }
+    ],
+    "kalyani-nagar": [
+      {
+        "place": "Kalyani Nagar / Phoenix Marketcity area",
+        "type": "mall"
+      }
+    ],
+    "yerawada": [
+      {
+        "place": "Yerawada / Aga Khan Palace (auto)",
+        "type": "landmark"
+      }
+    ],
+    "hinjawadi-ph1": [
+      {
+        "place": "Rajiv Gandhi Infotech Park Phase 1",
+        "type": "office"
+      }
+    ],
+    "pcmc": [
+      {
+        "place": "PCMC Bhavan",
+        "type": "government"
+      }
+    ],
+    "sambhaji-udyan": [
+      {
+        "place": "Sambhaji Park / JM Road",
+        "type": "landmark"
+      }
+    ],
+    "bund-garden": [
+      {
+        "place": "Bund Garden",
+        "type": "landmark"
+      }
+    ]
+  },
+  "ticketing": {
+    "note": "MetroMitra does not sell tickets or take payments. It hands you to official Maha-Metro channels.",
+    "channels": [
+      {
+        "id": "web",
+        "label": "Official Pune Metro website",
+        "url": "https://www.punemetrorail.org/"
+      },
+      {
+        "id": "android",
+        "label": "Pune Metro app (Google Play)",
+        "url": "https://play.google.com/store/search?q=pune%20metro%20official&c=apps"
+      },
+      {
+        "id": "ios",
+        "label": "Pune Metro app (App Store)",
+        "url": "https://apps.apple.com/in/search?term=pune%20metro"
+      }
+    ]
+  },
+  "faq": [
+    {
+      "q": "What is the first and last metro?",
+      "a": "Indicatively around 06:00 to 22:00 on Purple and Pink lines; see timings."
+    },
+    {
+      "q": "How do I buy a ticket?",
+      "a": "Use the official Pune Metro app for a QR ticket, a station counter/vending machine, or an NCMC card."
+    },
+    {
+      "q": "Can I carry a bicycle?",
+      "a": "Foldable cycles are generally allowed; full-size cycles usually are not. Confirm with station staff."
+    },
+    {
+      "q": "Is the metro wheelchair accessible?",
+      "a": "Stations in this dataset have lifts, ramps and accessible toilets; ask the help desk for assistance."
+    }
+  ]
 }

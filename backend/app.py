@@ -2,9 +2,10 @@
 MetroMitra AI — FastAPI prototype backend.
 
 Runs the same deterministic JourneyPlanner used by the web prototype and
-exposes a small JSON API. If GEMINI_API_KEY is set, /api/vision calls the
-Gemini API to read a station photo; otherwise it returns a canned response
-so the demo works offline.
+exposes a small JSON API. If GEMINI_API_KEY is set, /api/vision reads a
+station photo and /api/ask answers free-form questions in any language -
+both with Gemini. Without a key both fall back to canned/derived answers so
+the demo keeps working offline.
 
 Run:  uvicorn app:app --reload --port 8000
 """
@@ -14,12 +15,13 @@ from __future__ import annotations
 import base64
 import json
 import os
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,8 +30,18 @@ from pydantic import BaseModel
 ROOT = Path(__file__).resolve().parent.parent
 DATA = json.loads((ROOT / "data" / "pune_metro.json").read_text(encoding="utf-8"))
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+# Language codes the UI offers map to the name the model is told to answer in.
+LANG_NAMES = {
+    "auto": "the same language the commuter asked in",
+    "en": "English", "hi": "Hindi (Devanagari script)", "mr": "Marathi (Devanagari script)",
+    "bn": "Bengali", "ta": "Tamil", "te": "Telugu", "gu": "Gujarati", "kn": "Kannada",
+    "ml": "Malayalam", "pa": "Punjabi (Gurmukhi script)", "or": "Odia", "as": "Assamese",
+    "ur": "Urdu (Nastaliq/Arabic script)", "ne": "Nepali", "si": "Sinhala", "kok": "Konkani",
+}
 
 app = FastAPI(title="MetroMitra AI", version="0.1.0", description="Multilingual Pune Metro journey companion (prototype).")
 app.add_middleware(
@@ -202,7 +214,8 @@ PROMPT = (
     "You are a metro station assistant for Pune Metro. Read this photo of a station sign, "
     "exit board, platform sign or route map. Return STRICT JSON with keys: "
     "sign_type, station, lines (array), exits (array of {code, description}), platforms (array), "
-    "detected_text (array of strings), guidance (one short sentence for a commuter). "
+    "detected_text (array of strings), guidance (one short sentence for a commuter, written in {language}), "
+    "station_id (one of: {ids} - or null if unsure), confidence (0-1 number). "
     "Do not add markdown fences."
 )
 
@@ -222,27 +235,523 @@ STUB_VISION = {
         "EXIT C — PMPML bus stop & auto stand",
     ],
     "guidance": "Exit C is nearest the PMPML stop and auto stand, best for last-mile transfers.",
+    "station_id": "civil-court",
+    "confidence": 0.9,
     "source": "stub",
 }
 
 
-def gemini_vision(image_bytes: bytes, mime: str) -> Dict[str, Any]:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {
-        "contents": [{
-            "parts": [
-                {"text": PROMPT},
-                {"inline_data": {"mime_type": mime, "data": base64.b64encode(image_bytes).decode()}},
-            ]
-        }],
-        "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+def gemini_generate(parts: List[Dict[str, Any]], *, json_mode: bool = False, temperature: float = 0.3, timeout: int = 45) -> str:
+    """One call into Gemini; returns the concatenated text of the first candidate."""
+    if not GEMINI_KEY:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    generation: Dict[str, Any] = {
+        "temperature": temperature,
+        "maxOutputTokens": 900 if json_mode else 320,
     }
-    resp = requests.post(url, params={"key": GEMINI_KEY}, json=payload, timeout=45)
-    resp.raise_for_status()
-    text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+    if json_mode:
+        generation["responseMimeType"] = "application/json"
+    else:
+        # Long "thinking" pauses turn a 2 s answer into a 40 s wait; the demo needs the short answer.
+        generation["thinkingConfig"] = {"thinkingBudget": 0}
+
+    payload = {"contents": [{"role": "user", "parts": parts}], "generationConfig": generation}
+    last_error: Optional[Exception] = None
+    resp = None
+    for attempt in range(3):
+        try:
+            resp = requests.post(
+                GEMINI_URL.format(model=GEMINI_MODEL),
+                headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                json=payload,
+                timeout=timeout,
+            )
+            if resp.status_code == 400 and "thinkingConfig" in generation:
+                # Model without thinking controls - drop the hint and try again.
+                generation.pop("thinkingConfig", None)
+                resp = None
+                continue
+            resp.raise_for_status()
+            break
+        except requests.RequestException as exc:
+            last_error = exc
+            resp = None
+            if attempt < 2:
+                time.sleep(1.2 * (attempt + 1))  # rate limits on the free tier are usually a blip
+    if resp is None:
+        raise last_error if last_error else RuntimeError("Gemini request failed")
+    candidates = resp.json().get("candidates") or []
+    if not candidates:
+        raise RuntimeError("Gemini returned no candidates")
+    chunks = [p.get("text", "") for p in candidates[0].get("content", {}).get("parts", [])]
+    text = "".join(chunks).strip()
+    if not text:
+        raise RuntimeError("Gemini returned an empty answer")
+    return text
+
+
+def gemini_vision(image_bytes: bytes, mime: str, language: str = "en") -> Dict[str, Any]:
+    text = gemini_generate(
+        [
+            {"text": PROMPT.replace("{language}", _language_name(language)).replace("{ids}", ", ".join(STATION))},
+            {"inline_data": {"mime_type": mime, "data": base64.b64encode(image_bytes).decode()}},
+        ],
+        json_mode=True,
+        temperature=0.2,
+    )
     data = json.loads(text)
     data["source"] = f"gemini:{GEMINI_MODEL}"
     return data
+
+
+# --------------------------------------------------------------------------
+# Free-form questions (Gemini, grounded on the transit data)
+# --------------------------------------------------------------------------
+ASK_PROMPT = (
+    "You are MetroMitra, a friendly assistant for Pune Metro commuters in India.\n"
+    "Write your entire answer in {language}, using that language's own script. Do not answer in English "
+    "unless the requested language is English - station names may stay in Latin script inside brackets.\n"
+    "Use only the NETWORK FACTS below for anything about lines, stations, fares, exits, last-mile "
+    "options and journey times. If the facts do not cover the question, say so in one short sentence "
+    "and suggest what you can help with. Never invent stations, lines, fares or facilities.\n"
+    "Keep the answer to 2-3 short sentences of plain text - no markdown, no bullet lists.\n"
+    "If the commuter asks for a route and both stations are known, state the line(s), number of "
+    "stations, minutes and fare exactly as given in the facts.\n"
+    "Timings, facilities, rules and pass details are an indicative snapshot: when you use them, add a "
+    "short reminder to confirm on the official Pune Metro app or with station staff.\n"
+    "If the commuter wants to book or buy a ticket, give the fare if known and say they can tap "
+    "'Book on official app' - MetroMitra itself does not sell tickets or take payments.\n"
+)
+
+
+def _language_name(language: str) -> str:
+    key = (language or "auto").strip().lower()
+    if key in LANG_NAMES:
+        return LANG_NAMES[key]
+    return f"the language named {key}" if key else LANG_NAMES["auto"]
+
+
+BOOK_WORDS = ("book", "ticket", "buy", "टिकट", "तिकीट", "qr")
+TOPIC_WORDS = {
+    "timings": ("first", "last", "time", "timing", "frequency", "open", "close", "late", "early", "पहली", "आखिरी", "वेळ", "शेवटची", "समय"),
+    "facilities": ("lift", "elevator", "escalator", "toilet", "washroom", "parking", "atm", "wheelchair", "water", "लिफ्ट", "पार्किंग", "शौचालय"),
+    "rules": ("luggage", "bag", "suitcase", "allowed", "rule", "pet", "dog", "food", "eat", "photo", "lost", "women", "senior", "emergency", "cycle", "bicycle", "सामान", "नियम"),
+    "passes": ("pass", "card", "ncmc", "discount", "student", "child", "smart", "qr", "पास", "कार्ड"),
+    "nearby": ("near", "nearest", "hospital", "college", "temple", "mall", "station for", "जवळ", "पास"),
+}
+
+
+def topics_for(question: str) -> List[str]:
+    q = question.lower()
+    return [t for t, words in TOPIC_WORDS.items() if any(w in q for w in words)]
+
+
+def wants_booking(question: str) -> bool:
+    q = question.lower()
+    return any(w in q for w in BOOK_WORDS)
+
+
+def station_info(sid: str) -> Dict[str, Any]:
+    st = STATION[sid]
+    return {
+        "id": sid, "en": st["en"], "dev": st["dev"], "lines": st["lines"],
+        "facilities": DATA.get("facilities", {}).get(sid, {}),
+        "nearby": DATA.get("nearby", {}).get(sid, []),
+        "exits": DATA.get("exits", {}).get(sid, []),
+        "timings": {l: DATA.get("timings", {}).get(l) for l in st["lines"]},
+    }
+
+
+def suvidha_context(found: List[str]) -> str:
+    """Station services, timings, rules and passes - the 'all suvidha' facts."""
+    rows: List[str] = ["SERVICES (" + DATA.get("suvidhaNote", "") + "):"]
+    tm = DATA.get("timings", {})
+    for lid, line in LINES.items():
+        t = tm.get(lid)
+        if t:
+            rows.append(f"- {line['names']['en']}: first {t['first']}, last {t['last']}, every {t['peakEveryMin']} min peak / {t['offPeakEveryMin']} min off-peak. {t.get('status', '')}".rstrip())
+    if tm.get("peakHours"):
+        rows.append(f"- Peak hours: {tm['peakHours']}")
+    rows.append("RULES: " + " ".join(f"{k}: {v}" for k, v in DATA.get("rules", {}).items()))
+    pz = DATA.get("passes", {})
+    rows.append("TICKETS & PASSES: types " + "; ".join(pz.get("ticketTypes", [])) + ". " + " ".join(v for k, v in pz.items() if isinstance(v, str)))
+    rows.append("BOOKING: " + DATA.get("ticketing", {}).get("note", "") + " Channels: " + "; ".join(c["label"] for c in DATA.get("ticketing", {}).get("channels", [])))
+    fac = DATA.get("facilities", {})
+    sample = found or []
+    if sample:
+        rows.append("FACILITIES at asked stations:")
+        for sid in sample:
+            f = fac.get(sid, {})
+            have = [k for k, v in f.items() if v]
+            rows.append(f"- {STATION[sid]['en']}: " + ", ".join(f"{k}={v}" if isinstance(v, str) else k for k, v in f.items() if v) + (" (none listed)" if not have else ""))
+    else:
+        rows.append("FACILITIES: every station in this dataset lists lift, escalator, toilet, drinking water, wheelchair access, help desk and ticket counter; parking varies.")
+    rows.append("NEARBY PLACES:")
+    for sid, places in DATA.get("nearby", {}).items():
+        rows.append(f"- {STATION[sid]['en']}: " + "; ".join(f"{p['place']} ({p['type']})" for p in places))
+    for item in DATA.get("faq", []):
+        rows.append(f"FAQ: {item['q']} -> {item['a']}")
+    return "\n".join(rows)
+
+
+def network_context() -> str:
+    """Compact, factual dump of the demo network for grounding the model."""
+    rows: List[str] = []
+    rows.append("LINES:")
+    for line in DATA["lines"]:
+        stations = " - ".join(f"{s['en']} ({s.get('dev', '')})" for s in line["stations"])
+        rows.append(f"- {line['names']['en']} (line id {line['id']}, {len(line['stations'])} stations): {stations}")
+
+    interchanges = [s for s in STATION.values() if len(s["lines"]) > 1]
+    rows.append("INTERCHANGES: " + " - ".join(f"{s['en']} ({s['dev']})" for s in interchanges))
+    rows.append("FARES: Rs 10 up to 2 stations, Rs 15 up to 5, Rs 20 up to 9, Rs 25 up to 13, Rs 30 beyond.")
+    rows.append("TIMING: 2 minutes per station, about 4 minutes to change lines.")
+
+    exits: List[str] = []
+    for sid, items in DATA.get("exits", {}).items():
+        if not items:
+            continue
+        bits = "; ".join(f"Exit {e.get('code')} for {e.get('en') or e.get('description')}" for e in items)
+        exits.append(f"- {STATION[sid]['en']}: {bits}")
+    if exits:
+        rows.append("EXITS:")
+        rows.extend(exits)
+
+    last_mile: List[str] = []
+    for sid, opts in DATA.get("lastMile", {}).items():
+        if not opts:
+            continue
+        bits = "; ".join(f"{o.get('mode')} {o.get('mins')} min {o.get('fare')}" for o in opts)
+        last_mile.append(f"- {STATION[sid]['en']}: {bits}")
+    if last_mile:
+        rows.append("LAST MILE:")
+        rows.extend(last_mile)
+
+    rows.append("NOTE: this is a curated demo snapshot, not a live GTFS feed, so frequencies, delays and "
+                "real-time disruptions are unknown.")
+    return "\n".join(rows)
+
+
+def _fallback_answer(question: str, found: List[str]) -> str:
+    topics = topics_for(question)
+    tm = DATA.get("timings", {})
+    if "next" in question.lower() and found:
+        nt = next_trains(found[0])
+        bits = [f"{l['line']}: next in about {l['next_in_min'][0]} and {l['next_in_min'][1]} min" if l["status"] == "running" else f"{l['line']}: {l['status']}" for l in nt["lines"]]
+        return f"At {nt['station']} ({nt['time_ist']} IST) - " + "; ".join(bits) + ". Estimated from the timetable."
+    if "timings" in topics:
+        lines_ = [l for sid in found for l in STATION[sid]["lines"]] or list(LINES)
+        parts = [f"{LINES[l]['names']['en']} runs {tm[l]['first']}-{tm[l]['last']}, every {tm[l]['peakEveryMin']}-{tm[l]['offPeakEveryMin']} min" for l in dict.fromkeys(lines_) if l in tm]
+        return "; ".join(parts) + ". Indicative - confirm on the official Pune Metro app."
+    if "facilities" in topics and found:
+        f = DATA.get("facilities", {}).get(found[0], {})
+        have = [k for k, v in f.items() if v]
+        return f"{STATION[found[0]]['en']} lists: {', '.join(have)}. Indicative - ask station staff to confirm."
+    if "nearby" in topics:
+        q = question.lower()
+        for sid in found:
+            places = DATA.get("nearby", {}).get(sid)
+            if places:
+                return f"Get off at {STATION[sid]['en']} for {places[0]['place']}."
+        for sid, places in DATA.get("nearby", {}).items():
+            for p in places:
+                if any(w in q for w in p["place"].lower().split() if len(w) > 3 and w not in ("station", "railway", "road")):
+                    return f"For {p['place']}, get off at {STATION[sid]['en']} ({', '.join(LINES[l]['names']['en'] for l in STATION[sid]['lines'])})."
+    if "rules" in topics:
+        r = DATA.get("rules", {})
+        q = question.lower()
+        for key in r:
+            if key.lower() in q or (key == "luggage" and ("bag" in q or "suitcase" in q)) or (key == "prohibited" and ("pet" in q or "dog" in q)):
+                return r[key]
+        return r.get("luggage", "")
+    if "passes" in topics:
+        pz = DATA.get("passes", {})
+        return "Ticket options: " + "; ".join(pz.get("ticketTypes", [])) + ". " + pz.get("discounts", "")
+    if wants_booking(question) and len(found) < 2:
+        return "Tell me your from and to stations and I'll show the fare with a button to book on the official Pune Metro app."
+    if len(found) >= 2:
+        try:
+            plan = plan_journey(found[0], found[-1])
+        except HTTPException:
+            plan = None
+        if plan:
+            line_names = [LINES[leg["line"]]["names"]["en"] for leg in plan["legs"]]
+            return (
+                f"{plan['origin']['name']} to {plan['destination']['name']} is {plan['stations']} stations "
+                f"on the {' then '.join(line_names)}, about {plan['minutes']} minutes and Rs {plan['fare']}."
+            )
+    if not GEMINI_KEY:
+        return (
+            "Gemini is not configured on this instance, so I can only read the network data: "
+            f"{len(LINES)} lines, {len(STATION)} stations, interchanges at Shivajinagar and Civil Court."
+        )
+    return (
+        "Gemini is busy right now, so here is what the network data says: "
+        f"{len(LINES)} lines, {len(STATION)} stations, interchanges at Shivajinagar and Civil Court. "
+        "Try the question again in a moment."
+    )
+
+
+
+# --------------------------------------------------------------------------
+# Agent: Gemini function calling over deterministic tools
+# --------------------------------------------------------------------------
+AGENT_PROMPT = (
+    "You are MetroMitra, an agentic assistant for Pune Metro commuters.\n"
+    "Always answer in {language}.\n"
+    "You MUST use the tools for any fact about routes, fares, minutes, stations, exits, facilities, "
+    "timings, rules, passes, nearby places or booking - never guess these numbers yourself. "
+    "Call several tools if needed (e.g. find_place then plan_route then book_ticket).\n"
+    "When the commuter wants to travel, plan the route; when they want a ticket, call book_ticket so the "
+    "app shows the official booking button. MetroMitra never takes payments.\n"
+    "Use the conversation so far to resolve words like 'there', 'back', 'same station'. "
+    "If the commuter's current station is known from a sign photo, it is given as CONTEXT.\n"
+    "Timings, facilities and rules are an indicative snapshot - add a short 'confirm with staff/official app' note when you use them.\n"
+    "Reply in 2-4 short sentences of plain text, warm and practical. No markdown."
+)
+
+STATION_ENUM_HINT = "Station id or name, e.g. 'swargate', 'Civil Court', 'Hinjawadi Phase 1'."
+
+
+def resolve_station(value: str) -> Optional[str]:
+    if not value:
+        return None
+    v = value.strip().lower().replace(" ", "-")
+    if v in STATION:
+        return v
+    hits = match_stations(value)
+    if hits:
+        return hits[0]
+    for sid, st in STATION.items():
+        if value.strip().lower() in st["en"].lower():
+            return sid
+    return None
+
+
+def _tool_plan_route(origin: str, destination: str) -> Dict[str, Any]:
+    a, b = resolve_station(origin), resolve_station(destination)
+    if not a or not b:
+        return {"error": f"Unknown station: {origin if not a else destination}", "known_stations": [s["en"] for s in STATION.values()]}
+    if a == b:
+        return {"error": "Origin and destination are the same station."}
+    p = plan_journey(a, b)
+    return {
+        "origin": p["origin"]["name"], "destination": p["destination"]["name"],
+        "origin_id": a, "destination_id": b,
+        "stations": p["stations"], "minutes": p["minutes"], "fare_rs": p["fare"],
+        "legs": [{"line": LINES[l["line"]]["names"]["en"], "from": STATION[l["from"]]["en"], "to": STATION[l["to"]]["en"], "stops": len(l["stations"]) - 1} for l in p["legs"]],
+        "change_at": [STATION[i]["en"] for i in p["interchanges"]],
+        "destination_exits": p["exits"],
+        "last_mile": [{"mode": o["mode"], "mins": o["mins"], "fare": o["fare"], "how": o["en"]} for o in p["last_mile"]],
+    }
+
+
+def _tool_station_info(station: str) -> Dict[str, Any]:
+    sid = resolve_station(station)
+    if not sid:
+        return {"error": f"Unknown station: {station}"}
+    return station_info(sid)
+
+
+def _tool_find_place(place: str) -> Dict[str, Any]:
+    q = place.lower()
+    out = []
+    for sid, places in DATA.get("nearby", {}).items():
+        for p in places:
+            words = [w for w in p["place"].lower().replace("(", " ").replace(")", " ").split() if len(w) > 3 and w not in ("station", "railway", "road", "walk")]
+            if any(w in q for w in words) or q in p["place"].lower():
+                out.append({"station": STATION[sid]["en"], "station_id": sid, "place": p["place"], "type": p["type"]})
+    direct = resolve_station(place)
+    if direct and not out:
+        out.append({"station": STATION[direct]["en"], "station_id": direct, "place": place, "type": "station-name match"})
+    return {"matches": out} if out else {"matches": [], "note": "Not in the nearby-places dataset; suggest the closest station by area if obvious, and say it is a guess."}
+
+
+def _tool_metro_info(topic: str) -> Dict[str, Any]:
+    topic = (topic or "").lower()
+    table = {
+        "timings": DATA.get("timings"), "rules": DATA.get("rules"), "passes": DATA.get("passes"),
+        "faq": DATA.get("faq"), "fares": {"slabs": "Rs 10 up to 2 stations, 15 up to 5, 20 up to 9, 25 up to 13, 30 beyond"},
+    }
+    if topic in table:
+        return {topic: table[topic], "note": DATA.get("suvidhaNote")}
+    return {**table, "note": DATA.get("suvidhaNote")}
+
+
+def _tool_book_ticket(origin: str, destination: str) -> Dict[str, Any]:
+    r = _tool_plan_route(origin, destination)
+    if "error" in r:
+        return r
+    return {"status": "booking_button_shown", "fare_rs": r["fare_rs"], "origin": r["origin"], "destination": r["destination"],
+            "origin_id": r["origin_id"], "destination_id": r["destination_id"],
+            "channel": "Official Pune Metro app / website (QR ticket). MetroMitra does not take payments."}
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _hm(v: str) -> int:
+    h, m = v.split(":")
+    return int(h) * 60 + int(m)
+
+
+def next_trains(sid: str, now: Optional[datetime] = None) -> Dict[str, Any]:
+    """Timetable-based estimate of the next departures (no live feed exists in this demo)."""
+    now = now or datetime.now(IST)
+    mins_now = now.hour * 60 + now.minute
+    weekday = now.weekday() < 5
+    peak = weekday and (8 * 60 <= mins_now < 11 * 60 or 17 * 60 <= mins_now < 20 * 60)
+    out = []
+    for lid in STATION[sid]["lines"]:
+        t = DATA.get("timings", {}).get(lid)
+        if not t:
+            continue
+        first, last = _hm(t["first"]), _hm(t["last"])
+        every = t["peakEveryMin"] if peak else t["offPeakEveryMin"]
+        line = LINES[lid]
+        ends = [line["stations"][0]["en"], line["stations"][-1]["en"]]
+        if mins_now < first:
+            out.append({"line": line["names"]["en"], "status": "not started", "first_train": t["first"]})
+            continue
+        if mins_now > last:
+            out.append({"line": line["names"]["en"], "status": "service over for today", "first_train_tomorrow": t["first"]})
+            continue
+        offset = STATION_INDEX.get((lid, sid), 0) * 2  # stagger by position on line
+        wait = (every - ((mins_now - first + offset) % every)) % every or every
+        out.append({"line": line["names"]["en"], "status": "running", "peak": peak, "every_min": every,
+                    "next_in_min": [wait, wait + every], "towards": ends, "last_train": t["last"]})
+    return {"station": STATION[sid]["en"], "time_ist": now.strftime("%H:%M"), "estimate": True,
+            "note": "Estimated from the published frequency - not a live train-position feed.", "lines": out}
+
+
+STATION_INDEX = {(l["id"], st["id"]): i for l in DATA["lines"] for i, st in enumerate(l["stations"])}
+
+
+def _tool_next_trains(station: str) -> Dict[str, Any]:
+    sid = resolve_station(station)
+    if not sid:
+        return {"error": f"Unknown station: {station}"}
+    return next_trains(sid)
+
+
+def _tool_accessible_route(origin: str, destination: str) -> Dict[str, Any]:
+    r = _tool_plan_route(origin, destination)
+    if "error" in r:
+        return r
+    fac = DATA.get("facilities", {})
+    check = [r["origin_id"], r["destination_id"]] + [resolve_station(x) for x in r["change_at"]]
+    r["step_free"] = {STATION[s]["en"]: {"lift": bool(fac.get(s, {}).get("lift")), "wheelchair": bool(fac.get(s, {}).get("wheelchair"))} for s in check if s}
+    r["assistance"] = "Ask the station help desk for wheelchair or visual-impairment assistance; staff can escort you to the platform."
+    return r
+
+
+TOOLS = {
+    "next_trains": _tool_next_trains,
+    "accessible_route": _tool_accessible_route,
+    "plan_route": _tool_plan_route,
+    "station_info": _tool_station_info,
+    "find_place": _tool_find_place,
+    "metro_info": _tool_metro_info,
+    "book_ticket": _tool_book_ticket,
+}
+
+TOOL_DECLS = [
+    {"name": "next_trains", "description": "Current IST time and estimated minutes until the next trains at a station, per line and direction, plus last train. Use for 'when is the next train', 'am I too late', 'is metro running now'.",
+     "parameters": {"type": "OBJECT", "properties": {"station": {"type": "STRING", "description": STATION_ENUM_HINT}}, "required": ["station"]}},
+    {"name": "accessible_route", "description": "Route plus lift / wheelchair availability at origin, interchanges and destination. Use for elderly, wheelchair, pram or visually impaired commuters, or whenever accessibility mode is on.",
+     "parameters": {"type": "OBJECT", "properties": {"origin": {"type": "STRING"}, "destination": {"type": "STRING"}}, "required": ["origin", "destination"]}},
+    {"name": "plan_route", "description": "Fastest metro route between two stations: lines, changes, minutes, fare, exits and last-mile options.",
+     "parameters": {"type": "OBJECT", "properties": {"origin": {"type": "STRING", "description": STATION_ENUM_HINT}, "destination": {"type": "STRING", "description": STATION_ENUM_HINT}}, "required": ["origin", "destination"]}},
+    {"name": "station_info", "description": "Facilities (lift, toilet, parking, ATM...), exits, first/last train and nearby places for one station.",
+     "parameters": {"type": "OBJECT", "properties": {"station": {"type": "STRING", "description": STATION_ENUM_HINT}}, "required": ["station"]}},
+    {"name": "find_place", "description": "Find which metro station is nearest to a landmark, hospital, college, market or office.",
+     "parameters": {"type": "OBJECT", "properties": {"place": {"type": "STRING"}}, "required": ["place"]}},
+    {"name": "metro_info", "description": "Network-wide info: topic is one of timings, rules, passes, faq, fares.",
+     "parameters": {"type": "OBJECT", "properties": {"topic": {"type": "STRING"}}, "required": ["topic"]}},
+    {"name": "book_ticket", "description": "Show the commuter an official-app booking button for a journey, with the fare. Call when they want to buy/book a ticket.",
+     "parameters": {"type": "OBJECT", "properties": {"origin": {"type": "STRING"}, "destination": {"type": "STRING"}}, "required": ["origin", "destination"]}},
+]
+
+
+def _gemini_call(contents: List[Dict[str, Any]], system: str, timeout: int = 40) -> Dict[str, Any]:
+    payload = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": contents,
+        "tools": [{"functionDeclarations": TOOL_DECLS}],
+        "generationConfig": {"temperature": 0.4},
+    }
+    resp = requests.post(GEMINI_URL.format(model=GEMINI_MODEL),
+                         headers={"x-goog-api-key": GEMINI_KEY, "Content-Type": "application/json"},
+                         json=payload, timeout=timeout)
+    resp.raise_for_status()
+    cands = resp.json().get("candidates") or []
+    if not cands:
+        raise RuntimeError("Gemini returned no candidates")
+    return cands[0].get("content") or {"role": "model", "parts": []}
+
+
+ACCESSIBLE_PROMPT = (
+    "\nACCESSIBILITY MODE IS ON: the commuter may be elderly or visually impaired and will HEAR your answer. "
+    "Use accessible_route instead of plan_route. Use very short, simple sentences. Give numbered spoken steps "
+    "(First..., Then..., Finally...). Always say where the lift is or ask staff for help. Avoid symbols, arrows and abbreviations; "
+    "say 'rupees' and 'minutes' in words."
+)
+
+
+def run_agent(question: str, history: List[Dict[str, str]], language: str, context: Optional[str], accessible: bool = False) -> Dict[str, Any]:
+    """Gemini plans which tools to call; tools are deterministic Python over the dataset."""
+    system = AGENT_PROMPT.format(language=_language_name(language))
+    system += f"\nCurrent time in Pune: {datetime.now(IST).strftime('%A %H:%M')} IST."
+    if accessible:
+        system += ACCESSIBLE_PROMPT
+    if context:
+        system += "\nCONTEXT: " + context[:300]
+    contents: List[Dict[str, Any]] = []
+    for turn in history[-8:]:
+        role = "model" if turn.get("role") == "assistant" else "user"
+        text = str(turn.get("text", ""))[:800]
+        if text:
+            contents.append({"role": role, "parts": [{"text": text}]})
+    contents.append({"role": "user", "parts": [{"text": question}]})
+
+    trace: List[Dict[str, Any]] = []
+    actions: List[Dict[str, Any]] = []
+    for _ in range(5):
+        content = _gemini_call(contents, system)
+        parts = content.get("parts") or []
+        calls = [p["functionCall"] for p in parts if "functionCall" in p]
+        if not calls:
+            text = "".join(p.get("text", "") for p in parts).strip()
+            return {"answer": text or "Sorry, I could not work that out.", "trace": trace, "actions": actions}
+        contents.append({"role": "model", "parts": parts})
+        responses = []
+        for call in calls:
+            name, args = call.get("name"), call.get("args") or {}
+            fn = TOOLS.get(name)
+            try:
+                result = fn(**args) if fn else {"error": f"unknown tool {name}"}
+            except Exception as exc:  # tool misuse should not kill the turn
+                result = {"error": f"{type(exc).__name__}: {exc}"}
+            trace.append({"tool": name, "args": args, "ok": "error" not in result})
+            if name == "book_ticket" and "error" not in result:
+                actions.append({"type": "book", "from": result["origin_id"], "to": result["destination_id"], "fare": result["fare_rs"]})
+            if name in ("plan_route", "accessible_route") and "error" not in result:
+                actions.append({"type": "route", "from": result["origin_id"], "to": result["destination_id"]})
+            responses.append({"functionResponse": {"name": name, "response": {"result": result}}})
+        contents.append({"role": "user", "parts": responses})
+    return {"answer": "That needed too many steps - could you ask more simply?", "trace": trace, "actions": actions}
+
+
+def _err_detail(exc: Exception) -> str:
+    """Short, key-free reason for a failed model call (status + Google's message)."""
+    resp = getattr(exc, "response", None)
+    if resp is not None:
+        try:
+            msg = resp.json().get("error", {}).get("message", "")
+        except ValueError:
+            msg = ""
+        return f"HTTP {resp.status_code}: {msg[:160]}".strip()
+    return type(exc).__name__
 
 
 # --------------------------------------------------------------------------
@@ -254,12 +763,23 @@ class PlanRequest(BaseModel):
     language: str = "en"
 
 
+class AskRequest(BaseModel):
+    question: str
+    language: str = "auto"
+    history: List[Dict[str, str]] = []
+    context: Optional[str] = None
+    accessible: bool = False
+
+
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
     return {
         "status": "ok",
         "service": "metromitra-ai",
         "gemini": bool(GEMINI_KEY),
+        "engine": f"gemini:{GEMINI_MODEL}" if GEMINI_KEY else "offline",
+        "model": GEMINI_MODEL if GEMINI_KEY else None,
+        "languages": sorted(LANG_NAMES.keys()),
         "lines": [LINES[k]["names"]["en"] for k in LINES],
         "stations": len(STATION),
         "time": datetime.now(timezone.utc).isoformat(),
@@ -274,6 +794,25 @@ def stations() -> Dict[str, Any]:
 @app.get("/api/lines")
 def lines() -> Dict[str, Any]:
     return {"lines": [{"id": l["id"], "names": l["names"], "color": l["color"], "stations": l["stations"]} for l in LINES.values()]}
+
+
+@app.get("/api/station/{sid}")
+def station(sid: str) -> Dict[str, Any]:
+    if sid not in STATION:
+        raise HTTPException(status_code=404, detail="Unknown station.")
+    return station_info(sid)
+
+
+@app.get("/api/next/{sid}")
+def next_api(sid: str) -> Dict[str, Any]:
+    if sid not in STATION:
+        raise HTTPException(status_code=404, detail="Unknown station.")
+    return next_trains(sid)
+
+
+@app.get("/api/ticketing")
+def ticketing() -> Dict[str, Any]:
+    return DATA.get("ticketing", {})
 
 
 @app.post("/api/plan")
@@ -299,19 +838,99 @@ def plan(req: PlanRequest) -> Dict[str, Any]:
     return plan_data
 
 
+@app.post("/api/ask")
+def ask(req: AskRequest) -> Dict[str, Any]:
+    """Free-form question -> Gemini answer in any language, grounded on the network data."""
+    question = (req.question or "").strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Ask a question about Pune Metro.")
+    question = question[:600]
+
+    started = time.time()
+    trace: List[Dict[str, Any]] = []
+    agent_actions: Optional[List[Dict[str, Any]]] = None
+    found = match_stations(question)
+    route: Optional[Dict[str, Any]] = None
+    if len(found) >= 2:
+        try:
+            plan_data = plan_journey(found[0], found[-1])
+            route = {
+                "origin": plan_data["origin"]["name"],
+                "destination": plan_data["destination"]["name"],
+                "stations": plan_data["stations"],
+                "minutes": plan_data["minutes"],
+                "fare": plan_data["fare"],
+                "lines": [LINES[leg["line"]]["names"]["en"] for leg in plan_data["legs"]],
+                "interchanges": len(plan_data["interchanges"]),
+            }
+        except HTTPException:
+            route = None
+
+    language_name = _language_name(req.language)
+    prompt = (
+        ASK_PROMPT.format(language=language_name)
+        + "\n\nNETWORK FACTS:\n"
+        + network_context()
+        + "\n"
+        + suvidha_context(found)
+        + "\n\nCOMMUTER QUESTION:\n"
+        + question
+    )
+
+    notice: Optional[str] = None
+    if not GEMINI_KEY:
+        answer_text = _fallback_answer(question, found)
+        engine = "offline"
+        notice = "GEMINI_API_KEY is not set on this instance — answering from the transit data only."
+    else:
+        try:
+            result = run_agent(question, req.history or [], req.language, req.context, req.accessible)
+            answer_text = result["answer"]
+            trace = result["trace"]
+            agent_actions = result["actions"]
+            engine = f"gemini-agent:{GEMINI_MODEL}"
+        except Exception as exc:  # keep the demo alive if the model call fails
+            answer_text = _fallback_answer(question, found)
+            engine = "offline"
+            notice = f"Gemini call failed: {_err_detail(exc)}"
+
+    actions: List[Dict[str, Any]] = agent_actions if agent_actions is not None else []
+    if agent_actions is None and route and wants_booking(question):
+        actions.append({"type": "book", "from": found[0], "to": found[-1], "fare": route["fare"]})
+
+    return {
+        "question": question,
+        "answer": answer_text,
+        "language": req.language or "auto",
+        "language_name": language_name,
+        "engine": engine,
+        "model": GEMINI_MODEL if GEMINI_KEY else None,
+        "route": route,
+        "actions": actions,
+        "trace": trace,
+        "stations_found": [station_info(sid) for sid in found[:2]] if topics_for(question) else [],
+        "notice": notice,
+        "latency_ms": int((time.time() - started) * 1000),
+    }
+
+
 @app.post("/api/vision")
-async def vision(image: UploadFile = File(...)) -> Dict[str, Any]:
+async def vision(image: UploadFile = File(...), language: str = Form("en")) -> Dict[str, Any]:
     raw = await image.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Empty image upload.")
     if len(raw) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image too large (limit 8 MB).")
     if not GEMINI_KEY:
-        return JSONResponse({**STUB_VISION, "notice": "GEMINI_API_KEY not set — returning canned analysis."})
+        return JSONResponse({**STUB_VISION, "notice": "GEMINI_API_KEY is not set — returning canned analysis."})
     try:
-        return gemini_vision(raw, image.content_type or "image/jpeg")
+        if not (image.content_type or "").startswith("image/"):
+            raise HTTPException(status_code=415, detail="Upload an image.")
+        return gemini_vision(raw, image.content_type, language)
+    except HTTPException:
+        raise
     except Exception as exc:  # keep the demo alive if the API call fails
-        return JSONResponse(status_code=200, content={**STUB_VISION, "notice": f"Gemini call failed: {type(exc).__name__}"})
+        return JSONResponse(status_code=200, content={**STUB_VISION, "notice": f"Gemini call failed: {_err_detail(exc)}"})
 
 
 # --------------------------------------------------------------------------

@@ -551,6 +551,7 @@
     const narration = steps.map((s) => stripTags(s.title) + ". " + stripTags(s.sub)).join(" ");
     $("#speakBtn").addEventListener("click", () => speak(narration));
     $("#resetBtn").addEventListener("click", resetAll);
+    document.dispatchEvent(new CustomEvent("metromitra:plan", { detail: plan }));
   }
 
   function stat(k, v) {
@@ -703,9 +704,9 @@
         if (!p) return;
         const inter = STATION[s.id].lines.length > 1;
         if (inter) {
-          parts.push('<circle cx="' + p[0] + '" cy="' + p[1] + '" r="7" fill="#ffffff" stroke="#0b1222" stroke-width="2.5"/>');
+          parts.push('<circle class="st-dot" data-id="' + s.id + '" cx="' + p[0] + '" cy="' + p[1] + '" r="7" fill="#ffffff" stroke="#0b1222" stroke-width="2.5"/>');
         } else {
-          parts.push('<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.4" fill="#0e1526" stroke="' + line.color + '" stroke-width="2"/>');
+          parts.push('<circle class="st-dot" data-id="' + s.id + '" cx="' + p[0] + '" cy="' + p[1] + '" r="3.4" fill="#0e1526" stroke="' + line.color + '" stroke-width="2"/>');
         }
       });
     });
@@ -861,6 +862,264 @@
   function handleUpload(f) {
     const url = URL.createObjectURL(f);
     showBoard("exit", url);
+    document.dispatchEvent(new CustomEvent("metromitra:upload", { detail: { file: f, lang: lang } }));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* ask anything — free-form Gemini answers in any language             */
+  /* ------------------------------------------------------------------ */
+  const CHAT_VOICE = {
+    auto: "", en: "en-IN", hi: "hi-IN", mr: "mr-IN", bn: "bn-IN", ta: "ta-IN", te: "te-IN",
+    gu: "gu-IN", kn: "kn-IN", ml: "ml-IN", pa: "pa-IN", ur: "ur-IN", ne: "ne-NP", kok: "kok-IN"
+  };
+
+  const CHAT_SUGGESTIONS = {
+    en: [
+      "Is Civil Court step-free for wheelchairs?",
+      "How much is Swargate to Ramwadi?",
+      "Which line reaches the airport?"
+    ],
+    hi: [
+      "क्या सिविल कोर्ट पर लिफ़्ट है?",
+      "स्वारगेट से रामवाडी का किराया कितना है?",
+      "हवाई अड्डे तक कौन सी लाइन जाती है?"
+    ],
+    mr: [
+      "सिविल कोर्टला लिफ्ट आहे का?",
+      "स्वारगेट ते रामवाडी भाडे किती?",
+      "विमानतळापर्यंत कोणती लाइन जाते?"
+    ]
+  };
+
+  let chatBusy = false;
+  const chatHistory = [];
+
+  function chatScroll() {
+    const log = $("#chatLog");
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  function addBubble(who, text) {
+    const log = $("#chatLog");
+    if (!log) return null;
+    const wrap = document.createElement("div");
+    wrap.className = "bubble " + who;
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = who === "user" ? "U" : "✦";
+
+    const body = document.createElement("div");
+    body.className = "bubble-body";
+    const textNode = document.createElement("div");
+    textNode.className = "bubble-text";
+    textNode.textContent = text;
+    body.appendChild(textNode);
+
+    wrap.appendChild(avatar);
+    wrap.appendChild(body);
+    log.appendChild(wrap);
+    chatScroll();
+    return body;
+  }
+
+  function typingBubble() {
+    const body = addBubble("bot", "");
+    if (!body) return null;
+    const holder = body.querySelector(".bubble-text");
+    holder.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    return body.parentElement;
+  }
+
+  function speakChat(text, code) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    if (CHAT_VOICE[code]) utter.lang = CHAT_VOICE[code];
+    utter.rate = 0.97;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function renderChatChips() {
+    const box = $("#chatChips");
+    if (!box) return;
+    const chosen = ($("#askLang") && $("#askLang").value) || "auto";
+    const key = CHAT_SUGGESTIONS[chosen] ? chosen : "en";
+    box.innerHTML = "";
+    CHAT_SUGGESTIONS[key].forEach((q) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = q;
+      b.addEventListener("click", () => {
+        const input = $("#askQuestion");
+        if (!input) return;
+        input.value = q;
+        askAnything();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  async function checkEngine() {
+    const label = $("#engineText");
+    const pill = $("#enginePill");
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      const data = await res.json();
+      if (label) label.textContent = data.gemini ? "Gemini live · " + data.model : "Offline preview";
+      if (pill && !data.gemini) pill.classList.remove("pill-gemini");
+    } catch (err) {
+      if (label) label.textContent = "Static preview";
+      if (pill) pill.classList.remove("pill-gemini");
+    }
+  }
+
+  async function askAnything() {
+    const input = $("#askQuestion");
+    if (!input || chatBusy) return;
+    const question = (input.value || "").trim();
+    if (!question) return;
+
+    const typedLang = ($("#askLangOther") && $("#askLangOther").value.trim()) || "";
+    const language = typedLang || ($("#askLang") && $("#askLang").value) || "auto";
+
+    addBubble("user", question);
+    input.value = "";
+    input.style.height = "";
+    chatBusy = true;
+    const sendBtn = $("#askSend");
+    if (sendBtn) sendBtn.disabled = true;
+    const pending = typingBubble();
+
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: question,
+          language: language,
+          history: chatHistory.slice(-8),
+          accessible: document.body.classList.contains("a11y"),
+          context: state.currentStation ? "Commuter is currently at " + sname(state.currentStation) + " (station id " + state.currentStation + ")." : null
+        })
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (pending) pending.remove();
+
+      const body = addBubble("bot", data.answer || "…");
+      if (!body) return;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+
+      const live = String(data.engine || "").indexOf("gemini") === 0;
+      const tag = document.createElement("span");
+      tag.className = "engine-tag" + (live ? "" : " offline");
+      tag.textContent = live ? "Gemini · " + data.model : "Offline answer";
+      meta.appendChild(tag);
+
+      if (data.language_name) {
+        const l = document.createElement("span");
+        l.textContent = data.language_name;
+        meta.appendChild(l);
+      }
+      if (data.route) {
+        const r = document.createElement("span");
+        r.textContent = data.route.stations + " stations · " + data.route.minutes + " min · ₹" + data.route.fare;
+        meta.appendChild(r);
+      }
+
+      const speakBtn = document.createElement("button");
+      speakBtn.type = "button";
+      speakBtn.textContent = "🔊 Speak";
+      speakBtn.addEventListener("click", () =>
+        speakChat(data.answer || "", typedLang ? "auto" : ($("#askLang") && $("#askLang").value) || "auto")
+      );
+      meta.appendChild(speakBtn);
+      body.appendChild(meta);
+      chatHistory.push({ role: "user", text: question }, { role: "assistant", text: data.answer || "" });
+      document.dispatchEvent(new CustomEvent("metromitra:answer", { detail: { body: body, data: data } }));
+
+      if (data.notice) {
+        const note = document.createElement("p");
+        note.className = "bubble-note";
+        note.textContent = data.notice;
+        body.appendChild(note);
+      }
+      chatScroll();
+    } catch (err) {
+      if (pending) pending.remove();
+      const body = addBubble(
+        "bot",
+        "I couldn’t reach the MetroMitra backend just now. The journey planner above still works; the free-form answers need the FastAPI server (or the deployed Cloud Run URL)."
+      );
+      if (body) {
+        const note = document.createElement("p");
+        note.className = "bubble-note";
+        note.textContent = "Backend not reachable from this page.";
+        body.appendChild(note);
+      }
+    } finally {
+      chatBusy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      chatScroll();
+    }
+  }
+
+  function bindChat() {
+    const form = $("#chatForm");
+    const input = $("#askQuestion");
+    if (!form || !input) return;
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      askAnything();
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        askAnything();
+      }
+    });
+
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(140, input.scrollHeight) + "px";
+    });
+
+    const langSelect = $("#askLang");
+    if (langSelect) langSelect.addEventListener("change", renderChatChips);
+
+    const mic = $("#chatMic");
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (mic) {
+      mic.addEventListener("click", () => {
+        if (!SR) {
+          input.focus();
+          return;
+        }
+        const code = ($("#askLang") && $("#askLang").value) || "auto";
+        const rec = new SR();
+        rec.lang = CHAT_VOICE[code] || VOICE_LANG[lang] || "en-IN";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        mic.classList.add("rec");
+        rec.onresult = (ev) => {
+          input.value = ev.results[0][0].transcript;
+          askAnything();
+        };
+        rec.onend = () => mic.classList.remove("rec");
+        rec.onerror = () => mic.classList.remove("rec");
+        try { rec.start(); } catch (err) { mic.classList.remove("rec"); }
+      });
+    }
+
+    addBubble("bot", "Namaskar! Ask me anything about Pune Metro — routes, fares, exits, last-mile options — in any language you like.");
+    renderChatChips();
+    checkEngine();
   }
 
   /* ------------------------------------------------------------------ */
@@ -869,6 +1128,7 @@
   bind();
   renderChips();
   renderMap();
+  bindChat();
 
-  window.MetroMitra = { plan: planJourney, match: matchStations, data: D, setLang: (l) => { lang = l; applyLang(); renderMap(); } };
+  window.MetroMitra = { plan: planJourney, match: matchStations, data: D, showRoute: (a, b) => { const p = planJourney(a, b); if (p) renderPlan(p); return p; }, setOrigin: (id) => { state.currentStation = id; }, setLang: (l) => { lang = l; applyLang(); renderMap(); } };
 })();
