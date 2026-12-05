@@ -17,6 +17,8 @@ import hashlib
 import json
 import os
 import time
+import contextvars
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -464,6 +466,16 @@ def network_context() -> str:
 
 
 def _fallback_answer(question: str, found: List[str]) -> str:
+    loc = USER_LOC.get()
+    ql = question.lower()
+    if loc and any(w in ql for w in ("nearest", "near me", "where am i", "exit", "closest", "जवळ", "पास", "नज़दीक", "एक्झिट")):
+        near = nearest_stations(loc["lat"], loc["lng"], 2)
+        if near:
+            n = near[0]
+            exits = "; ".join(f"Exit {e['code']}: {e.get('en', '')}" for e in n["exits"]) or "follow the station signs"
+            return (f"Your nearest station is {n['en']} ({', '.join(n['lines'])}), about {n['distance_m']} m {n['direction']} - "
+                    f"roughly {n['walk_min']} min on foot. Exits there: {exits}. Next closest: {near[1]['en']} ({near[1]['distance_m']} m)."
+                    if len(near) > 1 else f"Your nearest station is {n['en']}, about {n['distance_m']} m {n['direction']}.")
     topics = topics_for(question)
     tm = DATA.get("timings", {})
     if "next" in question.lower() and found:
@@ -549,9 +561,58 @@ AGENT_PROMPT = (
 STATION_ENUM_HINT = "Station id or name, e.g. 'swargate', 'Civil Court', 'Hinjawadi Phase 1'."
 
 
+# ---- user location (only what the browser sent with this request) ----
+USER_LOC: contextvars.ContextVar = contextvars.ContextVar("user_loc", default=None)
+HERE_WORDS = ("my location", "current location", "here", "where i am", "near me", "मेरे पास", "माझ्या जवळ", "इथून", "यहाँ से")
+
+
+def _haversine_m(a_lat: float, a_lng: float, b_lat: float, b_lng: float) -> float:
+    r = 6371000.0
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    dp, dl = p2 - p1, math.radians(b_lng - a_lng)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def _compass(from_lat: float, from_lng: float, to_lat: float, to_lng: float) -> str:
+    y = math.sin(math.radians(to_lng - from_lng)) * math.cos(math.radians(to_lat))
+    x = math.cos(math.radians(from_lat)) * math.sin(math.radians(to_lat)) - math.sin(math.radians(from_lat)) * math.cos(math.radians(to_lat)) * math.cos(math.radians(to_lng - from_lng))
+    deg = (math.degrees(math.atan2(y, x)) + 360) % 360
+    return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int((deg + 22.5) // 45) % 8]
+
+
+def nearest_stations(lat: float, lng: float, n: int = 3) -> List[Dict[str, Any]]:
+    geo = DATA.get("geo", {}).get("stations", {})
+    rows = []
+    for sid, (slat, slng) in geo.items():
+        if sid not in STATION:
+            continue
+        dist = _haversine_m(lat, lng, slat, slng)
+        rows.append({
+            "id": sid, "en": STATION[sid]["en"], "dev": STATION[sid]["dev"],
+            "lines": [LINES[l]["names"]["en"] for l in STATION[sid]["lines"]],
+            "distance_m": int(round(dist, -1)),
+            "walk_min": max(1, round(dist / 75)),
+            "auto_rs": round(26 + max(0.0, dist / 1000 * 1.3 - 1.5) * 17),
+            "direction": _compass(lat, lng, slat, slng),
+            "exits": DATA.get("exits", {}).get(sid, []),
+        })
+    rows.sort(key=lambda r: r["distance_m"])
+    return rows[:n]
+
+
+def _in_pune(lat: float, lng: float) -> bool:
+    return 18.3 < lat < 18.85 and 73.6 < lng < 74.1
+
+
 def resolve_station(value: str) -> Optional[str]:
     if not value:
         return None
+    loc = USER_LOC.get()
+    if loc and any(w in value.strip().lower() for w in HERE_WORDS):
+        near = nearest_stations(loc["lat"], loc["lng"], 1)
+        if near:
+            return near[0]["id"]
     v = value.strip().lower().replace(" ", "-")
     if v in STATION:
         return v
@@ -736,10 +797,10 @@ def _tool_emergency(kind: str = "") -> Dict[str, Any]:
     return {"numbers": e.get("emergency", []), "metro": DATA.get("rules", {}).get("emergency"), "tips": e.get("tips", [])}
 
 
-def weather_now() -> Dict[str, Any]:
-    """Real-time Pune weather from Open-Meteo (free, no key)."""
+def weather_now(lat: float = 18.52, lng: float = 73.86) -> Dict[str, Any]:
+    """Real-time weather from Open-Meteo (free, no key) - Pune centre unless a location is given."""
     r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=8, params={
-        "latitude": 18.52, "longitude": 73.86, "timezone": "Asia/Kolkata",
+        "latitude": lat, "longitude": lng, "timezone": "Asia/Kolkata",
         "current": "temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
         "hourly": "precipitation_probability", "forecast_hours": 6})
     r.raise_for_status()
@@ -754,13 +815,30 @@ def weather_now() -> Dict[str, Any]:
 
 
 def _tool_weather() -> Dict[str, Any]:
+    loc = USER_LOC.get()
     try:
-        return weather_now()
+        return weather_now(loc["lat"], loc["lng"]) if loc else weather_now()
     except Exception as exc:
         return {"error": f"weather unavailable: {type(exc).__name__}"}
 
 
+def _tool_where_am_i() -> Dict[str, Any]:
+    loc = USER_LOC.get()
+    if not loc:
+        return {"error": "Location not shared. Ask the commuter to tap 'Use my location' or tell you the nearest landmark."}
+    near = nearest_stations(loc["lat"], loc["lng"], 3)
+    return {
+        "in_pune": _in_pune(loc["lat"], loc["lng"]),
+        "accuracy_m": loc.get("accuracy"),
+        "nearest_stations": near,
+        "how_to_pick_exit": "Exits are listed per station with what they lead to. Pick the exit whose description matches the "
+                            "commuter's destination; if inside a station, follow overhead signs for that exit letter.",
+        "note": DATA.get("geo", {}).get("note"),
+    }
+
+
 TOOLS = {
+    "where_am_i": _tool_where_am_i,
     "bus_routes": _tool_bus_routes,
     "auto_fare": _tool_auto_fare,
     "emergency": _tool_emergency,
@@ -776,6 +854,8 @@ TOOLS = {
 }
 
 TOOL_DECLS = [
+    {"name": "where_am_i", "description": "The commuter's shared GPS location: nearest metro stations with distance, walking minutes, auto fare, compass direction and each station's exits. Use for 'nearest station', 'which exit', 'where am I', 'from here', 'near me'. You can also pass 'my location' as origin to plan_route.",
+     "parameters": {"type": "OBJECT", "properties": {}}},
     {"name": "bus_routes", "description": "PMPML city bus options between places in Pune, bus hubs next to metro stations, and the official live-tracking link. Use for any bus question or to combine metro + bus.",
      "parameters": {"type": "OBJECT", "properties": {"origin": {"type": "STRING"}, "destination": {"type": "STRING"}}}},
     {"name": "auto_fare", "description": "Estimate auto-rickshaw and cab fare for a distance in km in Pune, compared with metro.",
@@ -925,6 +1005,7 @@ class AskRequest(BaseModel):
     history: List[Dict[str, str]] = []
     context: Optional[str] = None
     accessible: bool = False
+    location: Optional[Dict[str, Any]] = None
 
 
 @app.get("/api/health")
@@ -967,10 +1048,34 @@ def next_api(sid: str) -> Dict[str, Any]:
     return next_trains(sid)
 
 
-@app.get("/api/weather")
-def weather_api() -> Dict[str, Any]:
+def _clean_loc(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    """Validate and coarsen (~100 m) a browser location before it is used or forwarded."""
+    if not raw:
+        return None
     try:
-        return weather_now()
+        lat, lng = float(raw.get("lat")), float(raw.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    acc = raw.get("accuracy")
+    return {"lat": round(lat, 3), "lng": round(lng, 3), "accuracy": int(acc) if isinstance(acc, (int, float)) else None}
+
+
+@app.get("/api/nearest")
+def nearest_api(lat: float, lng: float, n: int = 3) -> Dict[str, Any]:
+    loc = _clean_loc({"lat": lat, "lng": lng})
+    if not loc:
+        raise HTTPException(status_code=422, detail="Invalid coordinates.")
+    return {"in_pune": _in_pune(loc["lat"], loc["lng"]), "stations": nearest_stations(loc["lat"], loc["lng"], max(1, min(n, 5))),
+            "note": DATA.get("geo", {}).get("note")}
+
+
+@app.get("/api/weather")
+def weather_api(lat: Optional[float] = None, lng: Optional[float] = None) -> Dict[str, Any]:
+    loc = _clean_loc({"lat": lat, "lng": lng}) if lat is not None and lng is not None else None
+    try:
+        return weather_now(loc["lat"], loc["lng"]) if loc else weather_now()
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Weather unavailable: {type(exc).__name__}")
 
@@ -1022,6 +1127,14 @@ def ask(req: AskRequest) -> Dict[str, Any]:
     question = question[:600]
 
     started = time.time()
+    loc = _clean_loc(req.location)
+    USER_LOC.set(loc)
+    if loc:
+        near = nearest_stations(loc["lat"], loc["lng"], 1)
+        if near:
+            extra = (f"Commuter shared GPS location: about {near[0]['distance_m']} m {near[0]['direction']} to {near[0]['en']} "
+                     f"(~{near[0]['walk_min']} min walk). Use where_am_i for details; 'here' means this location.")
+            req.context = ((req.context or "") + " " + extra).strip()
     trace: List[Dict[str, Any]] = []
     agent_actions: Optional[List[Dict[str, Any]]] = None
     found = match_stations(question)

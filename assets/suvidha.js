@@ -116,6 +116,7 @@
     try { info = await getJSON("/api/station/" + encodeURIComponent(id)); }
     catch (e) { info = { id, en: stationName(id), facilities: {}, nearby: [], exits: [], timings: {} }; }
     card.replaceChildren();
+    card.dataset.id = id;
     const head = el("div", "sc-head");
     head.appendChild(el("strong", null, info.en + (info.dev ? " · " + info.dev : "")));
     const close = el("button", "ghost-btn small", "✕");

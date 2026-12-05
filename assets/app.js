@@ -1006,6 +1006,7 @@
           language: language,
           history: chatHistory.slice(-8),
           accessible: document.body.classList.contains("a11y"),
+          location: window.MMLoc ? window.MMLoc.get() : null,
           context: state.currentStation ? "Commuter is currently at " + sname(state.currentStation) + " (station id " + state.currentStation + ")." : null
         })
       });

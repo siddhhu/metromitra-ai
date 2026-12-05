@@ -1508,5 +1508,162 @@
       "Insist on the meter or agree the fare before starting.",
       "Share your live trip with a friend at night."
     ]
+  },
+  "geo": {
+    "note": "Approximate station coordinates for the demo (±200 m). Not survey-grade.",
+    "stations": {
+      "pcmc": [
+        18.6297,
+        73.7997
+      ],
+      "sant-tukaram": [
+        18.623,
+        73.8064
+      ],
+      "bhosari": [
+        18.611,
+        73.82
+      ],
+      "kasarwadi": [
+        18.6037,
+        73.8226
+      ],
+      "phugewadi": [
+        18.5939,
+        73.833
+      ],
+      "dapodi": [
+        18.5823,
+        73.8379
+      ],
+      "bopodi": [
+        18.5729,
+        73.837
+      ],
+      "khadki": [
+        18.5634,
+        73.841
+      ],
+      "range-hills": [
+        18.553,
+        73.837
+      ],
+      "shivajinagar": [
+        18.531,
+        73.853
+      ],
+      "civil-court": [
+        18.528,
+        73.856
+      ],
+      "budhwar-peth": [
+        18.517,
+        73.856
+      ],
+      "mandai": [
+        18.512,
+        73.857
+      ],
+      "swargate": [
+        18.501,
+        73.859
+      ],
+      "vanaz": [
+        18.507,
+        73.805
+      ],
+      "anand-nagar": [
+        18.509,
+        73.813
+      ],
+      "ideal-colony": [
+        18.5085,
+        73.82
+      ],
+      "nal-stop": [
+        18.51,
+        73.829
+      ],
+      "garware-college": [
+        18.514,
+        73.835
+      ],
+      "deccan": [
+        18.517,
+        73.841
+      ],
+      "sambhaji-udyan": [
+        18.522,
+        73.847
+      ],
+      "pmc": [
+        18.525,
+        73.853
+      ],
+      "mangalwar-peth": [
+        18.528,
+        73.866
+      ],
+      "pune-station": [
+        18.529,
+        73.874
+      ],
+      "ruby-hall": [
+        18.533,
+        73.879
+      ],
+      "bund-garden": [
+        18.539,
+        73.884
+      ],
+      "yerawada": [
+        18.547,
+        73.889
+      ],
+      "kalyani-nagar": [
+        18.548,
+        73.9
+      ],
+      "ramwadi": [
+        18.553,
+        73.911
+      ],
+      "ganeshkhind": [
+        18.539,
+        73.835
+      ],
+      "sppu": [
+        18.553,
+        73.825
+      ],
+      "pashan": [
+        18.548,
+        73.81
+      ],
+      "baner": [
+        18.559,
+        73.786
+      ],
+      "balewadi": [
+        18.577,
+        73.779
+      ],
+      "mahalunge": [
+        18.58,
+        73.76
+      ],
+      "hinjawadi-ph1": [
+        18.591,
+        73.738
+      ],
+      "hinjawadi-ph2": [
+        18.589,
+        73.714
+      ],
+      "hinjawadi-ph3": [
+        18.588,
+        73.697
+      ]
+    }
   }
 }

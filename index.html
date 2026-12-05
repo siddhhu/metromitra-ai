@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/styles.css?v=202612051245" />
-<link rel="stylesheet" href="assets/ui.css?v=202612051245" />
+<link rel="stylesheet" href="assets/styles.css?v=202612051523" />
+<link rel="stylesheet" href="assets/ui.css?v=202612051523" />
 </head>
 <body>
 <div class="glow glow-a"></div>
@@ -53,6 +53,10 @@
       <p class="kicker"><span class="dot"></span> Pune · metro · bus · auto · safety</p>
       <h2 class="hero-title">Namaskar! Where are we going today?</h2>
       <p class="hero-sub">Ask anything in any language — MetroMitra's Gemini agent plans door-to-door, thinks, searches live and books.</p>
+      <div class="loc-bar">
+        <button type="button" class="loc-btn" aria-label="Use my location">📍 <span>Use my location</span></button>
+        <span class="loc-status" aria-live="polite">Location off — tap to find your nearest station &amp; exit</span>
+      </div>
       <form class="hero-ask" id="heroAsk" autocomplete="off">
         <input id="heroQ" type="text" placeholder="e.g. Fastest way from Kothrud to the airport with luggage?" aria-label="Ask MetroMitra" />
         <button type="submit" class="send-btn">Ask ✦</button>
@@ -99,6 +103,11 @@
       <div class="clock-sub">Pune · IST</div>
       <div class="ticker" id="ticker" aria-live="polite">Loading live board…</div>
       <button type="button" id="demoBtn" class="ghost-btn demo-btn"><span class="play">▶</span> <span data-i18n="demo">Play guided demo</span></button>
+    </article>
+
+    <article class="card c-here tilt">
+      <div class="card-top"><span class="tag">📍 Around you</span><button type="button" class="loc-btn mini" aria-label="Use my location">📍</button></div>
+      <div id="locNear" class="loc-near"></div>
     </article>
 
     <article class="card c-weather tilt" id="weatherCard">
@@ -340,9 +349,10 @@
   <span data-i18n="footRight">Gemini vision + multilingual voice + deterministic route engine</span>
 </footer>
 
-<script src="assets/data.js?v=202612051245"></script>
-<script src="assets/app.js?v=202612051245"></script>
-<script src="assets/suvidha.js?v=202612051245"></script>
-<script src="assets/ui.js?v=202612051245"></script>
+<script src="assets/data.js?v=202612051523"></script>
+<script src="assets/app.js?v=202612051523"></script>
+<script src="assets/suvidha.js?v=202612051523"></script>
+<script src="assets/location.js?v=202612051523"></script>
+<script src="assets/ui.js?v=202612051523"></script>
 </body>
 </html>

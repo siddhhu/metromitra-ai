@@ -196,7 +196,7 @@
   const WX = { Clear: "☀️", "Partly cloudy": "⛅", Fog: "🌫️", Drizzle: "🌦️", Rain: "🌧️", Showers: "🌧️", Thunderstorm: "⛈️", Snow: "❄️" };
   async function loadWeather() {
     try {
-      const w = await fetch("/api/weather").then((r) => { if (!r.ok) throw 0; return r.json(); });
+      const w = await fetch("/api/weather" + (window.MMLoc && window.MMLoc.get() ? "?lat=" + window.MMLoc.get().lat + "&lng=" + window.MMLoc.get().lng : "")).then((r) => { if (!r.ok) throw 0; return r.json(); });
       $("#wxIcon").textContent = WX[w.condition] || "🌤️";
       $("#wxTemp").textContent = Math.round(w.temp_c) + "°";
       $("#wxLine").textContent = w.condition + " · feels " + Math.round(w.feels_c) + "° · wind " + Math.round(w.wind_kmh) + " km/h";
@@ -208,6 +208,7 @@
   }
   loadWeather();
   setInterval(loadWeather, 10 * 60000);
+  document.addEventListener("metromitra:location", () => loadWeather());
 
   // trip planner
   const fromSel = $("#tripFrom"), toSel = $("#tripTo");
